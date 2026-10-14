@@ -1,0 +1,14 @@
+import type { FastifyBaseLogger } from 'fastify';
+import type { Config } from './config';
+import type { Collab } from './collab/hocuspocus';
+import type { Db } from './db';
+import type { OidcManager } from './auth/oidc';
+
+/** Shared services handed to all route modules. */
+export interface AppContext {
+  config: Config;
+  db: Db;
+  log: FastifyBaseLogger;
+  collab: Collab;
+  oidc: OidcManager;
+}

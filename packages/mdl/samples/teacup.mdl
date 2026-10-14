@@ -1,0 +1,91 @@
+{UTF-8}
+Characteristic Time=
+	10
+	~	Minute [1,30,1]
+	~	How long it takes the tea to cool about 63% (1/e) of the way to room \
+		temperature.
+	|
+
+Heat Loss to Room=
+	(Teacup Temperature - Room Temperature) / Characteristic Time
+	~	Degrees Fahrenheit/Minute
+	~	Rate at which heat flows from the cup into the room.
+	|
+
+Room Temperature=
+	70
+	~	Degrees Fahrenheit [0,120,1]
+	~	Temperature of the surrounding room.
+	|
+
+Teacup Temperature= INTEG (
+	-Heat Loss to Room,
+		180)
+	~	Degrees Fahrenheit [32,212]
+	~	Temperature of the tea in the cup.
+	|
+
+********************************************************
+	.Control
+********************************************************~
+		Simulation Control Parameters
+	|
+
+FINAL TIME  = 30
+	~	Minute
+	~	The final time for the simulation.
+	|
+
+INITIAL TIME  = 0
+	~	Minute
+	~	The initial time for the simulation.
+	|
+
+SAVEPER  =
+        TIME STEP
+	~	Minute [0,?]
+	~	The frequency with which output is stored.
+	|
+
+TIME STEP  = 0.125
+	~	Minute [0,?]
+	~	The time step for the simulation.
+	|
+
+\\\---/// Sketch information - do not modify anything except names
+V300  Do not put anything below this section - it will be ignored
+*Teacup
+$192-192-192,0,Times New Roman|12||0-0-0|0-0-0|0-0-255|-1--1--1|-1--1--1|96,96,100,0
+10,1,Teacup Temperature,300,220,40,20,3,3,0,0,0,0,0,0
+12,2,48,540,220,10,8,0,3,0,0,-1,0,0,0
+1,3,5,2,4,0,0,22,0,0,0,-1--1--1,,1|(485,220)|
+1,4,5,1,100,0,0,22,0,0,0,-1--1--1,,1|(385,220)|
+11,5,48,430,220,6,8,34,3,0,0,1,0,0,0
+10,6,Heat Loss to Room,430,237,49,8,40,3,0,0,-1,0,0,0
+10,7,Room Temperature,540,310,49,8,8,3,0,0,0,0,0,0
+10,8,Characteristic Time,430,130,49,8,8,3,0,0,0,0,0,0
+1,9,8,5,0,0,45,0,2,64,0,-1--1--1,|12||0-0-0,1|(430,175)|
+1,10,1,6,1,0,43,0,2,64,0,-1--1--1,|12||0-0-0,1|(355,295)|
+1,11,7,6,1,0,45,0,2,64,0,-1--1--1,|12||0-0-0,1|(480,295)|
+12,12,0,365,265,15,15,5,7,0,0,-1,0,0,0
+B1
+///---\\\
+:L<%^E!@
+1:Current.vdf
+9:Current
+15:0,0,0,0,0,0
+19:100,0
+27:2,
+34:0,
+4:Time
+35:Date
+36:YYYY-MM-DD
+37:2000
+38:1
+39:1
+40:2
+41:0
+42:1
+24:0
+25:30
+26:30

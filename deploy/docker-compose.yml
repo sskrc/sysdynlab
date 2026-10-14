@@ -1,0 +1,127 @@
+# WebVensim — production-style deployment
+#
+#   cd deploy && cp .env.example .env   # then edit secrets
+#   docker compose up -d --build                       # app + postgres
+#   docker compose --profile authentik up -d --build   # + Authentik identity provider
+#
+# See docs/DEPLOYMENT.md for details.
+name: webvensim
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: webvensim:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4000}
+      DATABASE_URL: postgres://webvensim:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@postgres:5432/webvensim
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in deploy/.env}
+      AUTH_LOCAL: ${AUTH_LOCAL:-true}
+      AUTH_REGISTRATION: ${AUTH_REGISTRATION:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Authentik (only active when OIDC_AUTHENTIK_ISSUER is non-empty)
+      OIDC_AUTHENTIK_NAME: ${OIDC_AUTHENTIK_NAME:-Authentik}
+      OIDC_AUTHENTIK_ISSUER: ${OIDC_AUTHENTIK_ISSUER:-}
+      OIDC_AUTHENTIK_INTERNAL_URL: ${OIDC_AUTHENTIK_INTERNAL_URL:-http://authentik-server:9000}
+      OIDC_AUTHENTIK_CLIENT_ID: ${WEBVENSIM_OIDC_CLIENT_ID:-webvensim}
+      OIDC_AUTHENTIK_CLIENT_SECRET: ${WEBVENSIM_OIDC_CLIENT_SECRET:-}
+      OIDC_AUTHENTIK_TRUST_EMAIL: ${OIDC_AUTHENTIK_TRUST_EMAIL:-false}
+      # Any other providers as JSON (e.g. direct Google login)
+      OIDC_PROVIDERS: ${OIDC_PROVIDERS:-}
+    ports:
+      - "${APP_PORT:-4000}:4000"
+
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: webvensim
+      POSTGRES_USER: webvensim
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d webvensim -U webvensim"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ---------------------------------------------------------------- Authentik
+  # Optional identity provider (enables "Login with Authentik" and, through
+  # Authentik's Google source, Google login). Start with --profile authentik.
+
+  authentik-postgres:
+    profiles: ["authentik"]
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${AUTHENTIK_PG_PASS:?set AUTHENTIK_PG_PASS in deploy/.env}
+    volumes:
+      - authentik-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  authentik-server:
+    profiles: ["authentik"]
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2026.8.3}
+    command: server
+    restart: unless-stopped
+    shm_size: 512mb
+    depends_on:
+      authentik-postgres:
+        condition: service_healthy
+    environment: &authentik-env
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?set AUTHENTIK_SECRET_KEY in deploy/.env}
+      AUTHENTIK_POSTGRESQL__HOST: authentik-postgres
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_PG_PASS}
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      # Initial admin account "akadmin" (skips the interactive initial-setup flow)
+      AUTHENTIK_BOOTSTRAP_EMAIL: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.com}
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:-}
+      # Values consumed by deploy/authentik/blueprints/webvensim.yaml
+      WEBVENSIM_PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4000}
+      WEBVENSIM_OIDC_CLIENT_ID: ${WEBVENSIM_OIDC_CLIENT_ID:-webvensim}
+      WEBVENSIM_OIDC_CLIENT_SECRET: ${WEBVENSIM_OIDC_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - authentik-data:/data
+      - ./authentik/blueprints:/blueprints/custom:ro
+    ports:
+      - "${AUTHENTIK_PORT:-9000}:9000"
+
+  authentik-worker:
+    profiles: ["authentik"]
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2026.8.3}
+    command: worker
+    restart: unless-stopped
+    shm_size: 512mb
+    depends_on:
+      authentik-postgres:
+        condition: service_healthy
+    environment: *authentik-env
+    volumes:
+      - authentik-data:/data
+      - ./authentik/blueprints:/blueprints/custom:ro
+
+volumes:
+  postgres-data:
+  authentik-db:
+  authentik-data:

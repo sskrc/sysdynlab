@@ -1,0 +1,446 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Cloud,
+  CloudOff,
+  Download,
+  FileCode2,
+  FileJson,
+  FileUp,
+  History,
+  Image,
+  Keyboard,
+  Layers,
+  Loader2,
+  MoreHorizontal,
+  Play,
+  Redo2,
+  Settings2,
+  Share2,
+  Sheet,
+  Undo2,
+  Zap,
+} from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
+import { useMe } from '@/auth/auth';
+import { LanguageMenu, ThemeToggle, UserMenu } from '@/components/AppMenus';
+import { LogoMark } from '@/components/Logo';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownContent,
+  DropdownItem,
+  DropdownMenu,
+  DropdownSeparator,
+  DropdownSub,
+  DropdownSubContent,
+  DropdownSubTrigger,
+  DropdownTrigger,
+} from '@/components/ui/dropdown';
+import { Avatar, Badge, Popover, PopoverContent, PopoverTrigger, Switch } from '@/components/ui/misc';
+import { Tooltip } from '@/components/ui/tooltip';
+import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { useEditor, useModel, usePeers, useSessionState } from '../session/hooks';
+import { useSim } from '../sim/simStore';
+import { useUI } from '../state/uiStore';
+import { ShareDialog } from '../dialogs/ShareDialog';
+import { HistoryDialog } from '../dialogs/HistoryDialog';
+import { DimensionsDialog } from '../dialogs/DimensionsDialog';
+import { ShortcutsDialog } from '../dialogs/ShortcutsDialog';
+import { ImportIntoDialog } from '../dialogs/ImportIntoDialog';
+import { FunctionsDialog } from '../dialogs/FunctionsDialog';
+import { SimSettingsForm } from './SimSettingsForm';
+import { exportDiagramPng, exportDiagramSvg, exportJson, exportMdl, exportResultsCsv, exportWithPlugin } from '../io/exporters';
+import { localized, usePlugins } from '@/plugins/registry';
+
+type DialogName = 'share' | 'history' | 'dimensions' | 'shortcuts' | 'import' | 'functions' | null;
+
+export function TopBar() {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const { project } = useEditor();
+  const [dialog, setDialog] = useState<DialogName>(null);
+  const readOnly = useSessionState((s) => s.readOnly);
+
+  return (
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
+      <Tooltip content={t('nav.backToProjects')} side="bottom">
+        <Link to="/" className="rounded-lg p-1 hover:bg-surface-2" aria-label={t('nav.backToProjects')}>
+          <LogoMark className="size-7" />
+        </Link>
+      </Tooltip>
+      <ProjectTitle />
+      {readOnly && <Badge tone="warning">{t('editor.viewOnly')}</Badge>}
+      <ConnectionIndicator />
+
+      <div className="mx-1 h-5 w-px bg-border" />
+      {!readOnly && <UndoRedo />}
+      <div className="mx-1 h-5 w-px bg-border" />
+      <RunControls />
+
+      <div className="flex-1" />
+
+      <DiagnosticsBadge />
+      <Presence />
+      <Button variant="primary" size="sm" className="h-8" onClick={() => setDialog('share')}>
+        <Share2 />
+        {t('share.button')}
+      </Button>
+      <MoreMenu onOpen={setDialog} readOnly={readOnly} projectName={project.name} />
+      <div className="flex items-center">
+        <LanguageMenu user={me} />
+        <ThemeToggle />
+      </div>
+      {me && <UserMenu user={me} />}
+
+      <ShareDialog open={dialog === 'share'} onOpenChange={(o) => setDialog(o ? 'share' : null)} />
+      <HistoryDialog open={dialog === 'history'} onOpenChange={(o) => setDialog(o ? 'history' : null)} />
+      <DimensionsDialog open={dialog === 'dimensions'} onOpenChange={(o) => setDialog(o ? 'dimensions' : null)} />
+      <ShortcutsDialog open={dialog === 'shortcuts'} onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)} />
+      <ImportIntoDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} />
+      <FunctionsDialog open={dialog === 'functions'} onOpenChange={(o) => setDialog(o ? 'functions' : null)} />
+    </header>
+  );
+}
+
+function ProjectTitle() {
+  const { t } = useTranslation();
+  const { project } = useEditor();
+  const readOnly = useSessionState((s) => s.readOnly);
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(project.name);
+  useEffect(() => setName(project.name), [project.name]);
+  const save = useMutation({
+    mutationFn: (n: string) => api.updateProject(project.id, { name: n }),
+    onSuccess: (p) => {
+      qc.setQueryData(['project', project.id], p);
+      void qc.invalidateQueries({ queryKey: ['projects'] });
+    },
+    onError: () => toast.error(t('errors.saveFailed')),
+  });
+  const commit = () => {
+    setEditing(false);
+    const n = name.trim();
+    if (n && n !== project.name) save.mutate(n);
+    else setName(project.name);
+  };
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') {
+            setName(project.name);
+            setEditing(false);
+          }
+        }}
+        className="h-8 w-56 rounded-md border border-primary bg-surface px-2 text-sm font-semibold outline-none"
+      />
+    );
+  }
+  return (
+    <button
+      className={cn('h-8 max-w-64 truncate rounded-md px-2 text-sm font-semibold', !readOnly && 'hover:bg-surface-2')}
+      onClick={() => !readOnly && project.role !== 'viewer' && setEditing(true)}
+      title={project.name}
+    >
+      {project.name}
+    </button>
+  );
+}
+
+function ConnectionIndicator() {
+  const { t } = useTranslation();
+  const status = useSessionState((s) => s.status);
+  const unsynced = useSessionState((s) => s.unsynced > 0);
+  const label =
+    status === 'connected' ? (unsynced ? t('editor.saving') : t('editor.saved')) : status === 'connecting' ? t('editor.connecting') : t('editor.offline');
+  return (
+    <Tooltip content={status === 'disconnected' ? t('editor.offlineHint') : label} side="bottom">
+      <span
+        className={cn(
+          'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs',
+          status === 'connected' ? 'text-fg-subtle' : status === 'connecting' ? 'text-warning' : 'text-danger',
+        )}
+      >
+        {status === 'connected' ? (
+          unsynced ? <Loader2 className="size-3.5 animate-spin" /> : <Cloud className="size-3.5" />
+        ) : status === 'connecting' ? (
+          <Loader2 className="size-3.5 animate-spin" />
+        ) : (
+          <CloudOff className="size-3.5" />
+        )}
+        <span className="hidden xl:inline">{label}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+function UndoRedo() {
+  const { t } = useTranslation();
+  const { actions } = useEditor();
+  const state = useSyncExternalStore(
+    (cb) => actions.onUndoChange(cb),
+    () => (actions.canUndo() ? 1 : 0) + (actions.canRedo() ? 2 : 0),
+  );
+  return (
+    <div className="flex items-center">
+      <Tooltip content={t('editor.undo')} shortcut="Ctrl Z" side="bottom">
+        <Button variant="ghost" size="icon-sm" disabled={!(state & 1)} onClick={() => actions.undo()} aria-label={t('editor.undo')}>
+          <Undo2 />
+        </Button>
+      </Tooltip>
+      <Tooltip content={t('editor.redo')} shortcut="Ctrl Shift Z" side="bottom">
+        <Button variant="ghost" size="icon-sm" disabled={!(state & 2)} onClick={() => actions.redo()} aria-label={t('editor.redo')}>
+          <Redo2 />
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
+function RunControls() {
+  const { t } = useTranslation();
+  const { sim } = useEditor();
+  const settings = useModel((m) => m.settings);
+  const { running, compiling, compileOk, autoRun, synthesim, stale, lastRunMs, compiledOnce } = useSim(
+    useShallow((s) => ({
+      running: s.running,
+      compiling: s.compiling,
+      compileOk: s.compileOk,
+      autoRun: s.autoRun,
+      synthesim: s.synthesim,
+      stale: s.stale,
+      lastRunMs: s.lastRunMs,
+      compiledOnce: s.compiledOnce,
+    })),
+  );
+  const busy = running || compiling;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.closest?.('.cm-editor'))) return;
+      e.preventDefault();
+      void sim.compile().then((ok) => (ok ? sim.run() : undefined));
+      useUI.getState().set({ bottomOpen: true });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sim]);
+  return (
+    <div className="flex items-center gap-1">
+      <Tooltip content={compileOk || !compiledOnce ? t('sim.runHint', { ms: lastRunMs.toFixed(1) }) : t('sim.cannotRun')} side="bottom" shortcut="Ctrl Enter">
+        <Button
+          variant={stale && !autoRun ? 'primary' : 'secondary'}
+          size="sm"
+          className="h-8"
+          disabled={!compileOk}
+          onClick={async () => {
+            if (await sim.compile()) await sim.run();
+            useUI.getState().set({ bottomOpen: true });
+          }}
+        >
+          {busy ? <Loader2 className="animate-spin" /> : <Play />}
+          {t('sim.run')}
+        </Button>
+      </Tooltip>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs font-normal text-fg-muted">
+            <Settings2 />
+            <span className="hidden tabular-nums lg:inline">
+              {settings.initialTime}–{settings.finalTime} {settings.timeUnits} · dt {settings.timeStep}
+            </span>
+            <ChevronDown className="size-3" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-[340px]">
+          <SimSettingsForm />
+          <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+            <span className="text-xs text-fg-muted">{t('sim.autoRun')}</span>
+            <Switch checked={autoRun} onCheckedChange={(v) => useSim.setState({ autoRun: v })} />
+          </div>
+        </PopoverContent>
+      </Popover>
+      <Tooltip content={t('sim.synthesimHint')} side="bottom">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn('h-8', synthesim && 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--fg))] hover:bg-warning-soft')}
+          onClick={() => {
+            sim.setSynthesim(!synthesim);
+            if (!synthesim) useUI.getState().set({ rightOpen: true, rightTab: 'synthesim', bottomOpen: true });
+          }}
+        >
+          <Zap />
+          <span className="hidden md:inline">SyntheSim</span>
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
+function DiagnosticsBadge() {
+  const { t } = useTranslation();
+  const diagnostics = useSim((s) => s.diagnostics);
+  const compiledOnce = useSim((s) => s.compiledOnce);
+  const runError = useSim((s) => s.current?.error);
+  const errors = diagnostics.filter((d) => d.severity === 'error').length;
+  const warnings = diagnostics.filter((d) => d.severity === 'warning').length;
+  if (!compiledOnce) return null;
+  const open = () => useUI.getState().set({ rightOpen: true, rightTab: 'analysis' });
+  if (errors || runError) {
+    return (
+      <button onClick={open} className="flex h-8 items-center gap-1.5 rounded-lg bg-danger-soft px-2.5 text-xs font-medium text-danger hover:opacity-90">
+        <AlertTriangle className="size-3.5" />
+        {errors ? t('diag.errors', { count: errors }) : t('diag.runtimeError')}
+      </button>
+    );
+  }
+  return (
+    <button onClick={open} className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-success hover:bg-surface-2">
+      <CheckCircle2 className="size-3.5" />
+      <span className="hidden lg:inline">{warnings ? t('diag.warnings', { count: warnings }) : t('diag.ok')}</span>
+    </button>
+  );
+}
+
+function Presence() {
+  const { t } = useTranslation();
+  const peers = usePeers();
+  const { session } = useEditor();
+  const viewId = useUI((s) => s.viewId);
+  const views = useModel((m) => m.views);
+  // one avatar per user (a user may have several tabs open)
+  const unique = [...new Map(peers.map((p) => [p.user.id, p])).values()];
+  if (!unique.length) return null;
+  return (
+    <div className="flex items-center -space-x-1.5 pr-1">
+      {unique.slice(0, 5).map((p) => (
+        <Tooltip
+          key={p.clientId}
+          content={`${p.user.name}${p.view && views[p.view] ? ` · ${views[p.view].name}` : ''}`}
+          side="bottom"
+        >
+          <button
+            onClick={() => {
+              if (p.view && views[p.view] && p.view !== viewId) useUI.getState().setView(p.view);
+            }}
+            className="rounded-full"
+          >
+            <Avatar name={p.user.name} color={p.user.color} size={28} ring />
+          </button>
+        </Tooltip>
+      ))}
+      {unique.length > 5 && (
+        <span className="flex size-7 items-center justify-center rounded-full bg-surface-3 text-[11px] font-medium ring-2 ring-surface">
+          +{unique.length - 5}
+        </span>
+      )}
+      <span className="sr-only">{t('editor.collaborators', { count: unique.length })}</span>
+      <span className="hidden">{session.projectId}</span>
+    </div>
+  );
+}
+
+function MoreMenu({ onOpen, readOnly, projectName }: { onOpen: (d: DialogName) => void; readOnly: boolean; projectName: string }) {
+  const { t, i18n } = useTranslation();
+  const exporters = usePlugins().flatMap((p) => p.exporters ?? []);
+  const { session } = useEditor();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const run = async (fn: () => void | Promise<void>) => {
+    try {
+      await fn();
+    } catch (e) {
+      toast.error(t('io.exportFailed'), { description: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  return (
+    <>
+      <input ref={fileRef} type="file" className="hidden" />
+      <DropdownMenu>
+        <DropdownTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={t('common.more')}>
+            <MoreHorizontal />
+          </Button>
+        </DropdownTrigger>
+        <DropdownContent align="end" className="min-w-[240px]">
+          <DropdownSub>
+            <DropdownSubTrigger>
+              <Download />
+              {t('io.export')}
+            </DropdownSubTrigger>
+            <DropdownSubContent>
+              <DropdownItem onSelect={() => void run(() => exportMdl(session.store.getModel(), projectName))}>
+                <FileCode2 />
+                {t('io.exportMdl')}
+              </DropdownItem>
+              <DropdownItem onSelect={() => void run(() => exportJson(session.store.getModel(), projectName))}>
+                <FileJson />
+                {t('io.exportJson')}
+              </DropdownItem>
+              <DropdownSeparator />
+              <DropdownItem onSelect={() => void run(() => exportDiagramSvg(projectName))}>
+                <Image />
+                {t('io.exportSvg')}
+              </DropdownItem>
+              <DropdownItem onSelect={() => void run(() => exportDiagramPng(projectName))}>
+                <Image />
+                {t('io.exportPng')}
+              </DropdownItem>
+              <DropdownSeparator />
+              <DropdownItem onSelect={() => void run(() => exportResultsCsv(projectName))}>
+                <Sheet />
+                {t('io.exportCsv')}
+              </DropdownItem>
+              {exporters.length > 0 && <DropdownSeparator />}
+              {exporters.map((ex) => (
+                <DropdownItem key={ex.id} onSelect={() => void run(() => exportWithPlugin(ex, session.store.getModel(), projectName))}>
+                  <FileCode2 />
+                  {localized(ex.label, i18n.resolvedLanguage ?? 'en')}
+                </DropdownItem>
+              ))}
+            </DropdownSubContent>
+          </DropdownSub>
+          {!readOnly && (
+            <DropdownItem onSelect={() => onOpen('import')}>
+              <FileUp />
+              {t('io.importInto')}
+            </DropdownItem>
+          )}
+          <DropdownSeparator />
+          <DropdownItem onSelect={() => onOpen('dimensions')}>
+            <Layers />
+            {t('dims.title')}
+          </DropdownItem>
+          <DropdownItem onSelect={() => onOpen('history')}>
+            <History />
+            {t('history.title')}
+          </DropdownItem>
+          <DropdownSeparator />
+          <DropdownItem onSelect={() => onOpen('functions')}>
+            <BookOpen />
+            {t('functions.title')}
+          </DropdownItem>
+          <DropdownItem onSelect={() => onOpen('shortcuts')}>
+            <Keyboard />
+            {t('shortcuts.title')}
+          </DropdownItem>
+        </DropdownContent>
+      </DropdownMenu>
+    </>
+  );
+}

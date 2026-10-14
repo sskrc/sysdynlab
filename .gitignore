@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+data/
+coverage/
+.DS_Store
+test-results/
+playwright-report/
+deploy/authentik/data/
+deploy/authentik/certs/
+.vite/
+*.tsbuildinfo
+fixtures-external/
