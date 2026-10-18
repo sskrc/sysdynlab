@@ -83,7 +83,7 @@ export function UserMenu({ user }: { user: User }) {
     <DropdownMenu>
       <DropdownTrigger asChild>
         <button className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-          <Avatar name={user.name || user.email} color={user.color} size={30} />
+          <Avatar name={user.name || user.email} color={user.color} src={user.avatarUrl} size={30} />
         </button>
       </DropdownTrigger>
       <DropdownContent align="end">

@@ -5,6 +5,12 @@ import { HttpError, forbidden } from '../lib/errors';
 
 export const ROLE_RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 
+/** Ids of all members of a project. */
+export async function memberIds(db: Db, projectId: string): Promise<string[]> {
+  const rows = await db.select({ userId: projectMembers.userId }).from(projectMembers).where(eq(projectMembers.projectId, projectId));
+  return rows.map((r) => r.userId);
+}
+
 export async function getRole(db: Db, projectId: string, userId: string): Promise<Role | null> {
   const [row] = await db
     .select({ role: projectMembers.role })

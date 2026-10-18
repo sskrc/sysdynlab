@@ -20,6 +20,20 @@ interface CollabTokenPayload {
   exp: number;
 }
 
+/**
+ * Stateless message to the editors of a project: reload the project's details
+ * (name, members, ...), or: the model was changed through the API / by an AI assistant.
+ */
+export type CollabNotice =
+  | { type: 'project-updated'; reason: 'meta' | 'members' }
+  | { type: 'model-edited'; by: { id: string; name: string }; via: 'api' | 'mcp'; count: number }
+  /**
+   * An AI assistant / script asked to run notebook cells in this user's browser. Only a
+   * hint: the page fetches the request with its session (POST /api/notebook-runs/:id/claim),
+   * because clients can broadcast stateless messages to each other.
+   */
+  | { type: 'notebook-run'; requestId: string };
+
 /** Context attached to each Hocuspocus connection (available in hooks as `context`). */
 export interface CollabContext {
   user: { id: string; name: string; color: string };
@@ -48,12 +62,24 @@ export interface Collab {
   mutate(projectId: string, fn: (doc: Y.Doc) => void): Promise<void>;
   /** Forces the given user's connections to reconnect (and re-authenticate) after an access change. */
   refreshUserAccess(projectId: string, userId: string): void;
+  /**
+   * Tells the editors connected to the project that something outside the
+   * document changed (e.g. its name), as a Hocuspocus stateless message.
+   */
+  notify(projectId: string, notice: CollabNotice): void;
+  /** Sends a notice to the given user's editors of the project (not to viewers' read-only connections). Returns how many got it. */
+  notifyUser(projectId: string, userId: string, notice: CollabNotice): number;
   /** Disconnects everybody from a (deleted) project. */
   closeProject(projectId: string): void;
   close(): Promise<void>;
 }
 
-export function createCollab(db: Db, config: Config, log: Logger): Collab {
+export interface CollabHooks {
+  /** called after a project's document was written to the database */
+  onStored?(projectId: string): void;
+}
+
+export function createCollab(db: Db, config: Config, log: Logger, hooks: CollabHooks = {}): Collab {
   async function loadState(projectId: string): Promise<Uint8Array | null> {
     const [row] = await db.select({ ydoc: projects.ydoc }).from(projects).where(eq(projects.id, projectId)).limit(1);
     return row?.ydoc ?? null;
@@ -97,6 +123,7 @@ export function createCollab(db: Db, config: Config, log: Logger): Collab {
     async onStoreDocument({ document, documentName }) {
       if (closing) return; // already persisted by close()
       await saveState(documentName, Y.encodeStateAsUpdate(document));
+      hooks.onStored?.(documentName);
     },
   });
 
@@ -162,6 +189,23 @@ export function createCollab(db: Db, config: Config, log: Logger): Collab {
           }
         }
       }
+    },
+
+    notify(projectId, notice) {
+      hocuspocus.documents.get(projectId)?.broadcastStateless(JSON.stringify(notice));
+    },
+
+    notifyUser(projectId, userId, notice) {
+      const doc = hocuspocus.documents.get(projectId);
+      if (!doc) return 0;
+      let n = 0;
+      for (const conn of doc.getConnections()) {
+        const ctx = conn.context as Partial<CollabContext> | undefined;
+        if (ctx?.user?.id !== userId || ctx.role === 'viewer' || conn.readOnly) continue;
+        conn.sendStateless(JSON.stringify(notice));
+        n++;
+      }
+      return n;
     },
 
     closeProject(projectId) {

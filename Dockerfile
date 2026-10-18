@@ -12,11 +12,15 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/model/package.json packages/model/
 COPY packages/engine/package.json packages/engine/
 COPY packages/mdl/package.json packages/mdl/
+COPY packages/edit/package.json packages/edit/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store pnpm install --frozen-lockfile
 
 COPY . .
+# VENDOR_PYTHON=1: serve the notebooks' Python (Pyodide, PySD) from this image instead of the CDNs
+ARG VENDOR_PYTHON=0
+RUN if [ "$VENDOR_PYTHON" = "1" ]; then pnpm --filter @webvensim/web vendor:python; fi
 RUN pnpm --filter @webvensim/web build \
  && pnpm --filter @webvensim/server build
 

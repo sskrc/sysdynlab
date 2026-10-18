@@ -12,6 +12,9 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        # 1: serve the notebooks' Python (Pyodide, PySD) from this server instead of the CDNs
+        VENDOR_PYTHON: ${VENDOR_PYTHON:-0}
     image: webvensim:latest
     restart: unless-stopped
     depends_on:

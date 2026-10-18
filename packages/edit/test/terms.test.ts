@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendTerm, removeTerm, splitTerms } from '../src/editor/session/equationText';
+import { appendTerm, removeTerm, splitTerms } from '../src/terms';
 
 describe('equation term helpers', () => {
   it('appends', () => {

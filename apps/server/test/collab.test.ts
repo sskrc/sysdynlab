@@ -36,7 +36,7 @@ async function waitFor(cond: () => boolean, timeout = 5000, what = 'condition') 
 
 function connect(user: TestUser, projectId: string, tokenOverride?: string) {
   const doc = new Y.Doc();
-  const state = { synced: false, failed: null as string | null, scope: undefined as string | undefined };
+  const state = { synced: false, failed: null as string | null, scope: undefined as string | undefined, notices: [] as unknown[] };
   const websocketProvider = new HocuspocusProviderWebsocket({ url, delay: 100, minDelay: 100, maxDelay: 500 });
   const provider = new HocuspocusProvider({
     websocketProvider,
@@ -57,6 +57,9 @@ function connect(user: TestUser, projectId: string, tokenOverride?: string) {
     onAuthenticationFailed: ({ reason }) => {
       state.failed = reason;
     },
+    onStateless: ({ payload }) => {
+      state.notices.push(JSON.parse(payload));
+    },
   });
   provider.attach();
   providers.push(provider);
@@ -75,6 +78,23 @@ async function newProject(name: string) {
 }
 
 describe('collaboration websocket', () => {
+  it('tells the connected editors when the project is renamed or its members change', async () => {
+    const projectId = await newProject('Before');
+    await as(server.app, alice).post(`/api/projects/${projectId}/members`, { email: bob.email, role: 'viewer' });
+    const B = connect(bob, projectId);
+    await waitFor(() => B.state.synced, 5000, 'sync');
+
+    await as(server.app, alice).patch(`/api/projects/${projectId}`, { name: 'After' });
+    await waitFor(() => B.state.notices.length > 0, 5000, 'rename notice');
+    expect(B.state.notices[0]).toEqual({ type: 'project-updated', reason: 'meta' });
+
+    const carol = await registerUser(server.app, 'Carol');
+    await as(server.app, alice).post(`/api/projects/${projectId}/members`, { email: carol.email, role: 'viewer' });
+    await waitFor(() => B.state.notices.length > 1, 5000, 'members notice');
+    expect(B.state.notices[1]).toEqual({ type: 'project-updated', reason: 'members' });
+    B.close();
+  });
+
   it('syncs edits between clients, enforces read-only viewers and persists', async () => {
     const projectId = await newProject('Live');
     await as(server.app, alice).post(`/api/projects/${projectId}/members`, { email: bob.email, role: 'viewer' });

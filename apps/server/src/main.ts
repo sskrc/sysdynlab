@@ -1,7 +1,11 @@
+import { existsSync } from 'node:fs';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 
 async function main() {
+  // Settings from ./.env (e.g. apps/server/.env in development); variables already
+  // set in the environment take precedence.
+  if (existsSync('.env')) process.loadEnvFile('.env');
   const config = loadConfig();
   const server = await buildApp(config);
   const { app } = server;

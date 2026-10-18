@@ -22,6 +22,8 @@ import {
  *   doc.getMap('connectors')  -> id -> Y.Map(Connector fields)
  *   doc.getMap('scenarios')   -> id -> Y.Map(Scenario fields)
  *   doc.getMap('graphs')      -> id -> Y.Map(GraphDef fields)
+ *   doc.getMap('synthesim')   -> constant key -> number (shared SyntheSim slider values; not part of the Model)
+ *   doc.getMap('notebooks')   -> id -> Y.Map(notebook with its cells; not part of the Model, see ./notebook.ts)
  *
  * Field values are JSON values (objects/arrays are replaced as a whole).
  */
@@ -38,6 +40,15 @@ export function getSettingsMap(doc: Y.Doc): Y.Map<unknown> {
 
 export function getCollection(doc: Y.Doc, name: EntityCollection): Y.Map<EntityMap> {
   return doc.getMap(name) as Y.Map<EntityMap>;
+}
+
+/**
+ * SyntheSim slider values shared by everybody who has the project open
+ * (constant key, e.g. "contact rate" or "pop[north]", -> value). They override
+ * the model's constants in simulations but do not change the model itself.
+ */
+export function getSharedSlidersMap(doc: Y.Doc): Y.Map<number> {
+  return doc.getMap('synthesim');
 }
 
 function cloneValue<T>(v: T): T {

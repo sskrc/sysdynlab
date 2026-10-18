@@ -22,8 +22,8 @@ export function sameName(a: string, b: string): boolean {
   return canonicalName(a) === canonicalName(b);
 }
 
-/** Characters that force a name to be quoted in equations. */
-const NEEDS_QUOTE_RE = /[+\-*/^=<>(),[\]!:;~|"{}]/;
+/** Characters that force a name to be quoted in equations (and in .mdl files, where PySD needs it too). */
+const NEEDS_QUOTE_RE = /[+\-*/^=<>(),[\]!:;~|"{}$\\#@%&?`]/;
 
 /** Returns true if the name can be written unquoted in an equation. */
 export function isPlainName(name: string): boolean {

@@ -12,7 +12,12 @@ function hmac(secret: string, purpose: string, data: string): string {
   return createHmac('sha256', `${purpose}:${secret}`).update(data).digest('base64url');
 }
 
-function safeEqual(a: string, b: string): boolean {
+/** A value derived from `data` that only the server can compute (HMAC for one purpose). */
+export function deriveToken(secret: string, purpose: string, data: string): string {
+  return hmac(secret, purpose, data);
+}
+
+export function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);
   return ab.length === bb.length && timingSafeEqual(ab, bb);

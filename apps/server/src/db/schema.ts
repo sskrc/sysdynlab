@@ -42,6 +42,8 @@ export const users = pgTable(
     name: text('name').notNull(),
     passwordHash: text('password_hash'),
     color: text('color').notNull(),
+    /** profile picture from the identity provider (https URL) */
+    avatarUrl: text('avatar_url'),
     locale: text('locale'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -94,6 +96,8 @@ export const apiTokens = pgTable(
     tokenHash: text('token_hash').notNull(),
     /** first characters of the token, to recognise it in the UI */
     prefix: text('prefix').notNull(),
+    /** read-only tokens can look at projects and simulate them, but not change anything */
+    readOnly: boolean('read_only').notNull().default(false),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     createdAt: createdAt(),

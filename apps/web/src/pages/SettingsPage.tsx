@@ -4,27 +4,31 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { useMe } from '@/auth/auth';
+import { useAuthConfig, useMe } from '@/auth/auth';
 import { AppHeader } from '@/components/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
-import { Avatar, SegmentedControl } from '@/components/ui/misc';
+import { Avatar, Badge, SegmentedControl, Switch } from '@/components/ui/misc';
 import { ApiError, api } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 import { LANGUAGES } from '@/i18n';
 import { cn, relativeTime } from '@/lib/utils';
+import { AiIntegrationSection } from './AiIntegrationSection';
 
 const COLORS = ['#2563eb', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0891b2', '#0f766e', '#475569'];
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const { data: me } = useMe();
+  const { data: authConfig } = useAuthConfig();
   const qc = useQueryClient();
   const [theme, setTheme] = useTheme();
   const [name, setName] = useState(me?.name ?? '');
   const [color, setColor] = useState(me?.color ?? COLORS[0]);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  /** a token created on this page (shown once, and filled into the AI snippets) */
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
 
   const saveProfile = useMutation({
     mutationFn: () => api.updateMe({ name: name.trim(), color }),
@@ -63,7 +67,7 @@ export function SettingsPage() {
         <section className="mt-6 rounded-2xl border border-border bg-surface p-6 shadow-card">
           <h2 className="font-semibold">{t('settings.profile')}</h2>
           <div className="mt-4 flex items-center gap-4">
-            <Avatar name={name || me.email} color={color} size={52} />
+            <Avatar name={name || me.email} color={color} src={me.avatarUrl} size={52} />
             <div className="flex flex-wrap gap-1.5">
               {COLORS.map((c) => (
                 <button
@@ -88,7 +92,9 @@ export function SettingsPage() {
             </Field>
           </div>
           {me.providers.length > 0 && (
-            <p className="mt-3 text-xs text-fg-muted">{t('settings.linked', { providers: me.providers.join(', ') })}</p>
+            <p className="mt-3 text-xs text-fg-muted">{t('settings.linked', {
+                providers: me.providers.map((id) => authConfig?.oidc.find((p) => p.id === id)?.name ?? id).join(', '),
+              })}</p>
           )}
           <div className="mt-4 flex justify-end">
             <Button variant="primary" onClick={() => saveProfile.mutate()} disabled={!name.trim() || saveProfile.isPending}>
@@ -143,23 +149,25 @@ export function SettingsPage() {
             </Button>
           </div>
         </section>
-        <ApiTokensSection />
+        <ApiTokensSection created={createdToken} onCreated={setCreatedToken} />
+        <AiIntegrationSection token={createdToken} />
       </main>
     </div>
   );
 }
 
-function ApiTokensSection() {
+function ApiTokensSection({ created, onCreated }: { created: string | null; onCreated: (token: string) => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const tokens = useQuery({ queryKey: ['api-tokens'], queryFn: api.apiTokens });
   const [name, setName] = useState('');
-  const [created, setCreated] = useState<string | null>(null);
+  const [readOnly, setReadOnly] = useState(false);
   const create = useMutation({
-    mutationFn: () => api.createApiToken(name.trim()),
+    mutationFn: () => api.createApiToken(name.trim(), { readOnly }),
     onSuccess: (r) => {
-      setCreated(r.token);
+      onCreated(r.token);
       setName('');
+      setReadOnly(false);
       void qc.invalidateQueries({ queryKey: ['api-tokens'] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? t(`errors.${e.code}`, { defaultValue: e.message }) : String(e)),
@@ -174,13 +182,17 @@ function ApiTokensSection() {
       <h2 className="font-semibold">{t('settings.apiTokens')}</h2>
       <p className="mt-1 text-sm text-fg-muted">{t('settings.apiTokensHint')}</p>
       <form
-        className="mt-4 flex gap-2"
+        className="mt-4 flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) create.mutate();
         }}
       >
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('settings.tokenName')} />
+        <Input className="min-w-48 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('settings.tokenName')} />
+        <label className="flex items-center gap-2 text-sm" title={t('settings.readOnlyTokenHint')}>
+          <Switch checked={readOnly} onCheckedChange={setReadOnly} aria-label={t('settings.readOnlyToken')} />
+          {t('settings.readOnlyToken')}
+        </label>
         <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>
           <KeyRound />
           {t('settings.createToken')}
@@ -210,7 +222,10 @@ function ApiTokensSection() {
             <div key={tok.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
               <KeyRound className="size-4 text-fg-subtle" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{tok.name}</div>
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-medium">{tok.name}</span>
+                  {tok.readOnly && <Badge>{t('settings.readOnlyBadge')}</Badge>}
+                </div>
                 <div className="text-xs text-fg-muted">
                   <code>{tok.prefix}…</code> · {t('settings.tokenCreatedAt', { when: relativeTime(tok.createdAt, locale) })}
                   {tok.lastUsedAt && ` · ${t('settings.tokenLastUsed', { when: relativeTime(tok.lastUsedAt, locale) })}`}

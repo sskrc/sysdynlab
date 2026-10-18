@@ -115,7 +115,7 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             )}
             {members.data?.map((m) => (
               <div key={m.userId} className="flex items-center gap-3 px-3 py-2.5">
-                <Avatar name={m.name || m.email} color={m.color} size={32} />
+                <Avatar name={m.name || m.email} color={m.color} src={m.avatarUrl} size={32} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">
                     {m.name}

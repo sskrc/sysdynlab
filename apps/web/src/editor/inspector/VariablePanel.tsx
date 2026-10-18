@@ -55,7 +55,7 @@ export function VariablePanel({ varId, elementId }: { varId: string; elementId?:
       {peers.length > 0 && (
         <div className="flex items-center gap-2 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs">
           {peers.map((p) => (
-            <Avatar key={p.clientId} name={p.user.name} color={p.user.color} size={18} />
+            <Avatar key={p.clientId} name={p.user.name} color={p.user.color} src={p.user.avatarUrl} size={18} />
           ))}
           <span>{t('inspector.othersEditing', { names: peers.map((p) => p.user.name).join(', ') })}</span>
         </div>

@@ -4,17 +4,24 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOpt
 import { OidcManager } from './auth/oidc';
 import { registerAuthRoutes } from './auth/routes';
 import { loadSession, purgeExpiredSessions } from './auth/sessions';
-import { loadApiToken, registerTokenRoutes } from './auth/tokens';
+import { enforceReadOnlyToken, loadApiToken, registerTokenRoutes } from './auth/tokens';
 import { createCollab, COLLAB_PATH } from './collab/hocuspocus';
 import { registerCollabRoutes } from './collab/routes';
 import type { Config } from './config';
 import type { AppContext } from './context';
 import { openDatabase, type Database } from './db';
+import { EventHub } from './events/hub';
+import { notifyMembers } from './events/notify';
+import { registerEventRoutes } from './events/routes';
+import { registerIntegrationRoutes } from './integrations/routes';
 import { HttpError } from './lib/errors';
+import { registerMcpRoutes } from './mcp/routes';
+import { registerNotebookRoutes } from './notebooks/routes';
+import { NotebookRuns } from './notebooks/runs';
 import { registerMemberRoutes } from './projects/members';
 import { registerProjectRoutes } from './projects/routes';
 import { registerSnapshotRoutes } from './projects/snapshots';
-import { registerStatic } from './static';
+import { ISOLATION_HEADERS, registerStatic } from './static';
 
 export interface BuildOptions {
   /** false disables logging (tests) */
@@ -62,13 +69,19 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
     }));
   const db = database.db;
 
-  const collab = createCollab(db, config, app.log);
+  const events = new EventHub();
+  const collab = createCollab(db, config, app.log, {
+    // the project list shows when a model was last changed
+    onStored: (projectId) =>
+      void notifyMembers({ db, events, log: app.log }, projectId, { type: 'project-updated', projectId, reason: 'content' }),
+  });
   const oidc = new OidcManager(config, app.log);
-  const ctx: AppContext = { config, db, log: app.log, collab, oidc };
+  const ctx: AppContext = { config, db, log: app.log, collab, oidc, events, notebookRuns: new NotebookRuns(collab) };
 
   await app.register(fastifyCookie, { secret: config.sessionSecret });
   app.decorateRequest('user', null);
   app.decorateRequest('sessionId', null);
+  app.decorateRequest('apiToken', null);
 
   app.addHook('onRequest', async (req, reply) => {
     if (!req.url.startsWith('/api/')) return;
@@ -80,6 +93,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
     }
     await loadSession(db, config, req, reply);
     if (!req.user) await loadApiToken(db, req);
+    enforceReadOnlyToken(req);
   });
 
   app.setErrorHandler((err: FastifyError | HttpError | Error, req, reply) => {
@@ -113,13 +127,17 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   registerMemberRoutes(app, ctx);
   registerSnapshotRoutes(app, ctx);
   registerCollabRoutes(app, ctx);
+  registerEventRoutes(app, ctx);
+  registerNotebookRoutes(app, ctx);
+  registerMcpRoutes(app, ctx);
+  registerIntegrationRoutes(app, ctx);
 
   const serveWeb = config.webDist ? await registerStatic(app, config.webDist) : false;
 
   app.setNotFoundHandler((req, reply) => {
     const path = req.url.split('?')[0]!;
     if (serveWeb && req.method === 'GET' && !path.startsWith('/api/') && path !== COLLAB_PATH) {
-      return reply.header('cache-control', 'no-cache').sendFile('index.html');
+      return reply.header('cache-control', 'no-cache').headers(ISOLATION_HEADERS).sendFile('index.html');
     }
     return reply.status(404).send({ error: { code: 'not_found', message: `Route ${req.method} ${path} not found` } });
   });
@@ -141,6 +159,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
       if (closed) return;
       closed = true;
       clearInterval(purgeTimer);
+      events.close(); // open event streams would keep the HTTP server from closing
       await collab.close();
       await app.close();
       if (!opts.database) await database.close();

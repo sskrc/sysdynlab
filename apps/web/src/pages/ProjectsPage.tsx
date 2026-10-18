@@ -12,7 +12,7 @@ import {
   Users,
   Workflow,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -40,6 +40,7 @@ export function ProjectsPage() {
   const [newOpen, setNewOpen] = useState(false);
   const [imported, setImported] = useState<(ImportResult & { fileName: string }) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const arrived = useArrivals(projects);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,7 +136,7 @@ export function ProjectsPage() {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((p) => (
-                <ProjectCard key={p.id} project={p} locale={i18n.resolvedLanguage ?? 'en'} />
+                <ProjectCard key={p.id} project={p} locale={i18n.resolvedLanguage ?? 'en'} arrived={arrived.has(p.id)} />
               ))}
             </div>
           )}
@@ -147,7 +148,33 @@ export function ProjectsPage() {
   );
 }
 
-function ProjectCard({ project, locale }: { project: ProjectSummary; locale: string }) {
+/** How long a project that just appeared in the list stays highlighted. */
+const ARRIVAL_MS = 2400;
+
+/**
+ * Ids of projects that appeared while the page was open (shared with the user,
+ * duplicated, ...), for a short highlight. The first load counts as already known.
+ */
+function useArrivals(projects: ProjectSummary[] | undefined): Set<string> {
+  const known = useRef<Set<string> | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [arrived, setArrived] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (!projects) return;
+    const ids = new Set(projects.map((p) => p.id));
+    const fresh = known.current ? [...ids].filter((id) => !known.current!.has(id)) : [];
+    known.current = ids;
+    if (!fresh.length) return;
+    setArrived((prev) => new Set([...prev, ...fresh]));
+    timers.current.push(
+      setTimeout(() => setArrived((prev) => new Set([...prev].filter((id) => !fresh.includes(id)))), ARRIVAL_MS),
+    );
+  }, [projects]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  return arrived;
+}
+
+function ProjectCard({ project, locale, arrived }: { project: ProjectSummary; locale: string; arrived: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -177,7 +204,13 @@ function ProjectCard({ project, locale }: { project: ProjectSummary; locale: str
   });
 
   return (
-    <div className="group relative flex flex-col rounded-2xl border border-border bg-surface shadow-card transition-shadow hover:shadow-pop">
+    <div
+      className={cn(
+        'group relative flex flex-col rounded-2xl border border-border bg-surface shadow-card transition-shadow hover:shadow-pop',
+        arrived && 'animate-[cardArrive_2.4s_ease-out]',
+      )}
+      data-arrived={arrived || undefined}
+    >
       <Link to={`/p/${project.id}`} className="block flex-1 p-5 pb-4">
         <div className="mb-4 flex h-24 items-center justify-center rounded-xl bg-[radial-gradient(var(--canvas-dot)_1px,transparent_1px)] bg-surface-2 [background-size:14px_14px]">
           <MiniDiagramIcon seed={project.id} />

@@ -34,6 +34,8 @@ export default defineConfig({
         PUBLIC_URL: `http://localhost:${WEB_PORT}`,
         PGLITE_DIR: 'memory://',
         LOG_LEVEL: 'warn',
+        // every test signs up its own users from 127.0.0.1
+        AUTH_REGISTRATION_LIMIT: '1000',
       },
     },
     {

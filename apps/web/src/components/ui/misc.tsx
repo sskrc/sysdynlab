@@ -1,7 +1,7 @@
 import * as SW from '@radix-ui/react-switch';
 import * as SL from '@radix-ui/react-slider';
 import * as P from '@radix-ui/react-popover';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { cn, initials } from '@/lib/utils';
 
 export function Switch({ className, ...props }: ComponentProps<typeof SW.Root>) {
@@ -74,30 +74,46 @@ export function Badge({
   );
 }
 
+/** Round user avatar: the profile picture (https only) if there is one, otherwise initials on the user's color. */
 export function Avatar({
   name,
   color,
+  src,
   size = 28,
   className,
   ring,
 }: {
   name: string;
   color: string;
+  src?: string | null;
   size?: number;
   className?: string;
   ring?: boolean;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const showImage = !!src && src.startsWith('https://') && failed !== src;
   return (
     <span
       title={name}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white select-none',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white select-none',
         ring && 'ring-2 ring-surface',
         className,
       )}
       style={{ width: size, height: size, background: color, fontSize: Math.round(size * 0.38) }}
     >
-      {initials(name)}
+      {showImage ? (
+        <img
+          src={src}
+          alt=""
+          className="size-full object-cover"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }

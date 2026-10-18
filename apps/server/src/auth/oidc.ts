@@ -22,6 +22,8 @@ export interface OidcClaims {
   email: string | null;
   emailVerified: boolean;
   name: string | null;
+  /** profile picture URL (https only) */
+  picture: string | null;
 }
 
 type Logger = { warn: (obj: unknown, msg?: string) => void; info: (obj: unknown, msg?: string) => void };
@@ -182,11 +184,20 @@ export class OidcManager {
       (typeof info.preferred_username === 'string' && info.preferred_username) ||
       (typeof info.nickname === 'string' && info.nickname) ||
       null;
+    let picture: string | null = null;
+    if (typeof info.picture === 'string' && info.picture.length <= 2048) {
+      try {
+        if (new URL(info.picture).protocol === 'https:') picture = info.picture;
+      } catch {
+        // not a URL
+      }
+    }
     return {
       subject: String(claims.sub),
       email,
       emailVerified: !!email && (verifiedClaim || !!p.trustEmail),
       name: name || null,
+      picture,
     };
   }
 }

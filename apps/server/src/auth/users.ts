@@ -9,6 +9,7 @@ export interface UserDto {
   email: string;
   name: string;
   color: string;
+  avatarUrl: string | null;
   locale: string | null;
   hasPassword: boolean;
   providers: string[];
@@ -26,6 +27,7 @@ export async function toUserDto(db: Db, user: UserRow): Promise<UserDto> {
     email: user.email ?? '',
     name: user.name,
     color: user.color,
+    avatarUrl: user.avatarUrl,
     locale: user.locale,
     hasPassword: !!user.passwordHash,
     providers: await userProviders(db, user.id),

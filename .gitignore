@@ -13,3 +13,4 @@ deploy/authentik/certs/
 .vite/
 *.tsbuildinfo
 fixtures-external/
+apps/web/public/python/

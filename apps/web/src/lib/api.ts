@@ -7,6 +7,7 @@ export interface User {
   email: string;
   name: string;
   color: string;
+  avatarUrl: string | null;
   locale: string | null;
   hasPassword: boolean;
   providers: string[];
@@ -29,6 +30,7 @@ export interface Member {
   email: string;
   name: string;
   color: string;
+  avatarUrl: string | null;
   role: Role;
   joinedAt: string;
 }
@@ -51,9 +53,26 @@ export interface ApiToken {
   id: string;
   name: string;
   prefix: string;
+  /** can read and simulate, but not change anything */
+  readOnly: boolean;
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
+}
+
+/** A notebook run requested by an AI assistant or script of this user (see apps/server/src/notebooks/runs.ts). */
+export interface NotebookRunRequest {
+  projectId: string;
+  notebookId: string;
+  cellIds: string[];
+}
+
+export interface NotebookRunResult {
+  cellId: string;
+  ran: boolean;
+  ok: boolean;
+  executionCount: number | null;
+  outputs: unknown[];
 }
 
 export interface AuthConfig {
@@ -72,11 +91,23 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The session's proof (cookie `wv_csrf`), sent with every API request. The server ignores the
+ * session cookie without it, so code that cannot read the page's cookies (Python in a notebook
+ * runs in a Web Worker) cannot act as the signed-in user.
+ */
+export function sessionProof(): string {
+  const m = /(?:^|;\s*)wv_csrf=([^;]*)/.exec(document.cookie);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'X-WV-CSRF': sessionProof() };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -116,8 +147,8 @@ export const api = {
     api.post<{ ok: true }>('/users/me/password', { newPassword, currentPassword }),
 
   apiTokens: () => api.get<{ tokens: ApiToken[] }>('/users/me/tokens').then((r) => r.tokens),
-  createApiToken: (name: string, expiresInDays?: number) =>
-    api.post<{ token: string; info: ApiToken }>('/users/me/tokens', { name, expiresInDays }),
+  createApiToken: (name: string, opts: { readOnly?: boolean; expiresInDays?: number } = {}) =>
+    api.post<{ token: string; info: ApiToken }>('/users/me/tokens', { name, ...opts }),
   deleteApiToken: (id: string) => api.delete<{ ok: true }>(`/users/me/tokens/${id}`),
 
   projects: () => api.get<{ projects: ProjectSummary[] }>('/projects').then((r) => r.projects),
@@ -157,5 +188,7 @@ export const api = {
   deleteSnapshot: (id: string, sid: string) => api.delete<{ ok: true }>(`/projects/${id}/snapshots/${sid}`),
   snapshotModel: (id: string, sid: string) => api.get<Model>(`/projects/${id}/snapshots/${sid}/model`),
 
+  claimNotebookRun: (id: string) => api.post<NotebookRunRequest>(`/notebook-runs/${id}/claim`),
+  notebookRunResult: (id: string, results: NotebookRunResult[]) => api.post<{ ok: true }>(`/notebook-runs/${id}/result`, { results }),
   collabToken: (projectId: string) => api.post<{ token: string; role: Role }>('/collab/token', { projectId }),
 };

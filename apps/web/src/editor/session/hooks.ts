@@ -3,12 +3,14 @@ import type { Model } from '@webvensim/model';
 import type { CollabSession, Peer } from './collab';
 import type { EditorActions } from './actions';
 import type { SimController } from '../sim/simStore';
+import type { NotebookController } from '../notebook/controller';
 import type { ProjectSummary } from '@/lib/api';
 
 export interface EditorContextValue {
   session: CollabSession;
   actions: EditorActions;
   sim: SimController;
+  notebooks: NotebookController;
   project: ProjectSummary;
 }
 

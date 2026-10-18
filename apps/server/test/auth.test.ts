@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { WebVensimApp } from '../src/app';
-import { as, createTestApp, PUBLIC_URL, registerUser, sessionCookie } from './helpers';
+import { as, createTestApp, proofHeaders, PUBLIC_URL, registerUser, sessionCookie } from './helpers';
 
 let server: WebVensimApp;
 beforeAll(async () => {
@@ -27,6 +27,10 @@ describe('auth', () => {
     const cookie = reg.cookies.find((c) => c.name === 'wv_session')!;
     expect(cookie.httpOnly).toBe(true);
     expect(cookie.sameSite).toBe('Lax');
+    // the page reads the session proof from a cookie it can see
+    const proof = reg.cookies.find((c) => c.name === 'wv_csrf')!;
+    expect(proof.httpOnly).toBeFalsy();
+    expect(proofHeaders(cookie.value)['x-wv-csrf']).toBe(proof.value);
     const user = reg.json().user;
     expect(user).toMatchObject({ email: 'bob@example.com', name: 'Bob', hasPassword: true, providers: [] });
     expect(user.color).toMatch(/^#[0-9a-f]{6}$/);
@@ -43,7 +47,7 @@ describe('auth', () => {
     expect(dup.statusCode).toBe(409);
     expect(dup.json().error.code).toBe('email_taken');
 
-    const out = await app.inject({ method: 'POST', url: '/api/auth/logout', cookies: { wv_session: cookie.value } });
+    const out = await app.inject({ method: 'POST', url: '/api/auth/logout', cookies: { wv_session: cookie.value }, headers: proofHeaders(cookie.value) });
     expect(out.json()).toEqual({ ok: true });
     const me2 = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: cookie.value } });
     expect(me2.statusCode).toBe(401);
@@ -65,6 +69,36 @@ describe('auth', () => {
     expect(login.statusCode).toBe(200);
     expect(login.json().user.id).toBe(user.id);
     sessionCookie(login);
+  });
+
+  it('ignores the session cookie without the page’s proof (e.g. requests from notebook code)', async () => {
+    const app = server.app;
+    const u = await registerUser(app, 'Proof');
+    const proof = proofHeaders(u.cookie)['x-wv-csrf'];
+    const cookies = { wv_session: u.cookie, wv_csrf: proof };
+    // what a Web Worker can do: the browser attaches the cookies, but it cannot read them
+    const plain = await app.inject({ method: 'GET', url: '/api/projects', cookies });
+    expect(plain.statusCode).toBe(401);
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', cookies });
+    expect(me.statusCode).toBe(401);
+    const create = await app.inject({ method: 'POST', url: '/api/projects', cookies, payload: { name: 'x' } });
+    expect(create.statusCode).toBe(401);
+    const wrong = await app.inject({ method: 'GET', url: '/api/projects', cookies, headers: { 'x-wv-csrf': `${proof}x` } });
+    expect(wrong.statusCode).toBe(401);
+    expect((await as(app, u).get('/api/projects')).statusCode).toBe(200);
+    // the event stream takes it as a query parameter (EventSource cannot send headers)
+    const events = await app.inject({ method: 'GET', url: '/api/events?csrf=nope', cookies });
+    expect(events.statusCode).toBe(401);
+  });
+
+  it('gives sessions from before the proof existed their proof cookie', async () => {
+    const app = server.app;
+    const u = await registerUser(app, 'Legacy');
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: u.cookie } });
+    expect(me.statusCode).toBe(200);
+    expect(me.cookies.find((c) => c.name === 'wv_csrf')?.value).toBe(proofHeaders(u.cookie)['x-wv-csrf']);
+    // only that first request works without it
+    expect((await app.inject({ method: 'GET', url: '/api/projects', cookies: { wv_session: u.cookie } })).statusCode).toBe(401);
   });
 
   it('validates input', async () => {

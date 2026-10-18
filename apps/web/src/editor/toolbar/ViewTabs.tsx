@@ -1,14 +1,17 @@
-import { ChartLine, Grid3x3, Magnet, MoreHorizontal, PanelBottom, PanelRight, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ChartLine, FileUp, Grid3x3, Magnet, MoreHorizontal, NotebookText, PanelBottom, PanelRight, Pencil, Plus, Trash2, Waypoints } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { sortedViews } from '@webvensim/model';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
+import { DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger } from '@/components/ui/dropdown';
+import { Avatar } from '@/components/ui/misc';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useEditor, useModel, useSessionState } from '../session/hooks';
 import { useUI } from '../state/uiStore';
+import { useNotebookDoc } from '../notebook/hooks';
 
 export function ViewTabs() {
   const { t } = useTranslation();
@@ -21,7 +24,14 @@ export function ViewTabs() {
   const spark = useUI((s) => s.showSparklines);
   const bottomOpen = useUI((s) => s.bottomOpen);
   const rightOpen = useUI((s) => s.rightOpen);
+  const notebookId = useUI((s) => s.notebookId);
+  const split = useUI((s) => s.notebookSplit);
+  const { notebooks: nbc } = useEditor();
+  const notebooks = useNotebookDoc((s) => s.list);
+  const diagramShown = !notebookId || split;
   const [editing, setEditing] = useState<string | null>(null);
+  const [editingNb, setEditingNb] = useState<string | null>(null);
+  const ipynbRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
@@ -56,16 +66,19 @@ export function ViewTabs() {
           ) : (
             <div key={v.id} className="group flex items-center">
               <button
-                onClick={() => useUI.getState().setView(v.id)}
+                onClick={() => {
+                  useUI.getState().setView(v.id);
+                  if (!split) useUI.getState().set({ notebookId: null });
+                }}
                 onDoubleClick={() => startRename(v.id, v.name)}
                 className={cn(
                   'h-7 max-w-48 truncate rounded-md px-3 text-xs font-medium transition-colors',
-                  v.id === viewId ? 'bg-primary-soft text-primary' : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+                  v.id === viewId && diagramShown ? 'bg-primary-soft text-primary' : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
                 )}
               >
                 {v.name}
               </button>
-              {!readOnly && v.id === viewId && (
+              {!readOnly && v.id === viewId && diagramShown && (
                 <DropdownMenu>
                   <DropdownTrigger asChild>
                     <button className="ml-0.5 flex size-6 items-center justify-center rounded text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label={t('common.more')}>
@@ -87,17 +100,97 @@ export function ViewTabs() {
             </div>
           ),
         )}
-        {!readOnly && (
-          <Tooltip content={t('views.add')}>
-            <button
-              onClick={() => useUI.getState().setView(actions.addView())}
-              className="ml-1 flex size-7 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-2 hover:text-fg"
-              aria-label={t('views.add')}
-            >
-              <Plus className="size-4" />
-            </button>
-          </Tooltip>
+        {notebooks.length > 0 && <div className="mx-1 h-4 w-px shrink-0 bg-border" />}
+        {notebooks.map((n) =>
+          editingNb === n.id ? (
+            <input
+              key={n.id}
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => {
+                nbc.renameNotebook(n.id, name);
+                setEditingNb(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') setEditingNb(null);
+              }}
+              className="h-7 w-36 rounded-md border border-primary bg-surface px-2 text-xs outline-none"
+            />
+          ) : (
+            <NotebookTab
+              key={n.id}
+              id={n.id}
+              name={n.name}
+              active={notebookId === n.id}
+              onOpen={() => useUI.getState().set({ notebookId: n.id })}
+              onRename={() => {
+                if (readOnly) return;
+                setEditingNb(n.id);
+                setName(n.name);
+              }}
+            />
+          ),
         )}
+        {!readOnly && (
+          <DropdownMenu>
+            <Tooltip content={t('views.addMenu')}>
+              <DropdownTrigger asChild>
+                <button
+                  className="ml-1 flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                  aria-label={t('views.addMenu')}
+                  data-testid="add-tab"
+                >
+                  <Plus className="size-4" />
+                </button>
+              </DropdownTrigger>
+            </Tooltip>
+            <DropdownContent side="top" align="start">
+              <DropdownItem
+                onSelect={() => {
+                  useUI.getState().setView(actions.addView());
+                  if (!split) useUI.getState().set({ notebookId: null });
+                }}
+              >
+                <Waypoints />
+                {t('views.add')}
+              </DropdownItem>
+              <DropdownSeparator />
+              <DropdownItem
+                data-testid="new-notebook"
+                onSelect={() => {
+                  const id = nbc.createNotebook();
+                  if (id) useUI.getState().set({ notebookId: id });
+                }}
+              >
+                <NotebookText />
+                {t('notebook.new')}
+              </DropdownItem>
+              <DropdownItem onSelect={() => ipynbRef.current?.click()}>
+                <FileUp />
+                {t('notebook.importIpynb')}
+              </DropdownItem>
+            </DropdownContent>
+          </DropdownMenu>
+        )}
+        <input
+          ref={ipynbRef}
+          type="file"
+          accept=".ipynb,application/x-ipynb+json,application/json"
+          className="hidden"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+              const id = nbc.importIpynb(await f.text(), f.name.replace(/\.ipynb$/i, ''));
+              if (id) useUI.getState().set({ notebookId: id });
+            } catch (err) {
+              toast.error(t('notebook.importFailed'), { description: err instanceof Error ? err.message : String(err) });
+            }
+          }}
+        />
       </div>
       <div className="flex items-center gap-0.5">
         <Tooltip content={t('canvas.showGrid')}>
@@ -151,5 +244,34 @@ export function ViewTabs() {
         }
       />
     </div>
+  );
+}
+
+/** Tab of a Python notebook, with the collaborators who have it open. */
+function NotebookTab({ id, name, active, onOpen, onRename }: { id: string; name: string; active: boolean; onOpen: () => void; onRename: () => void }) {
+  const peers = useSessionState((s) =>
+    s.peers.filter((p) => p.notebook === id).map((p) => `${p.clientId}\u0000${p.user.name}\u0000${p.user.color}\u0000${p.user.avatarUrl ?? ''}`),
+  );
+  return (
+    <button
+      onClick={onOpen}
+      onDoubleClick={onRename}
+      data-testid="notebook-tab"
+      className={cn(
+        'flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+        active ? 'bg-primary-soft text-primary' : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+      )}
+    >
+      <NotebookText className="size-3.5 shrink-0" />
+      <span className="truncate">{name}</span>
+      {peers.length > 0 && (
+        <span className="flex -space-x-1">
+          {peers.slice(0, 3).map((p) => {
+            const [key, pname, color, avatar] = p.split('\u0000');
+            return <Avatar key={key} name={pname} color={color} src={avatar || null} size={16} ring />;
+          })}
+        </span>
+      )}
+    </button>
   );
 }

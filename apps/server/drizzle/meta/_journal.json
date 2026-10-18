@@ -15,6 +15,20 @@
       "when": 1791942701291,
       "tag": "0001_api_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792027539833,
+      "tag": "0002_avatar_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792125091451,
+      "tag": "0003_api_token_read_only",
+      "breakpoints": true
     }
   ]
 }

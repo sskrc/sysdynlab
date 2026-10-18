@@ -16,6 +16,7 @@ import {
   Layers,
   Loader2,
   MoreHorizontal,
+  NotebookText,
   Play,
   Redo2,
   Settings2,
@@ -59,6 +60,7 @@ import { FunctionsDialog } from '../dialogs/FunctionsDialog';
 import { SimSettingsForm } from './SimSettingsForm';
 import { exportDiagramPng, exportDiagramSvg, exportJson, exportMdl, exportResultsCsv, exportWithPlugin } from '../io/exporters';
 import { localized, usePlugins } from '@/plugins/registry';
+import { useNotebookDoc } from '../notebook/hooks';
 
 type DialogName = 'share' | 'history' | 'dimensions' | 'shortcuts' | 'import' | 'functions' | null;
 
@@ -84,6 +86,7 @@ export function TopBar() {
       {!readOnly && <UndoRedo />}
       <div className="mx-1 h-5 w-px bg-border" />
       <RunControls />
+      <PythonButton />
 
       <div className="flex-1" />
 
@@ -293,6 +296,43 @@ function RunControls() {
   );
 }
 
+/** Opens the project's Python notebook (creating one on first use) or goes back to the diagram. */
+function PythonButton() {
+  const { t } = useTranslation();
+  const { notebooks } = useEditor();
+  const list = useNotebookDoc((s) => s.list);
+  const notebookId = useUI((s) => s.notebookId);
+  const split = useUI((s) => s.notebookSplit);
+  const readOnly = useSessionState((s) => s.readOnly);
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (notebookId) last.current = notebookId;
+  }, [notebookId]);
+  const open = () => {
+    if (notebookId) {
+      useUI.getState().set({ notebookId: null });
+      return;
+    }
+    const id = (last.current && list.some((n) => n.id === last.current) ? last.current : list[0]?.id) ?? notebooks.createNotebook();
+    if (id) useUI.getState().set({ notebookId: id });
+  };
+  return (
+    <Tooltip content={notebookId && !split ? t('notebook.backToDiagram') : t('notebook.buttonHint')} side="bottom">
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="python-button"
+        className={cn('h-8', notebookId && 'bg-primary-soft text-primary hover:bg-primary-soft')}
+        disabled={readOnly && !list.length}
+        onClick={open}
+      >
+        <NotebookText />
+        <span className="hidden md:inline">Python</span>
+      </Button>
+    </Tooltip>
+  );
+}
+
 function DiagnosticsBadge() {
   const { t } = useTranslation();
   const diagnostics = useSim((s) => s.diagnostics);
@@ -337,11 +377,15 @@ function Presence() {
         >
           <button
             onClick={() => {
-              if (p.view && views[p.view] && p.view !== viewId) useUI.getState().setView(p.view);
+              if (p.notebook) useUI.getState().set({ notebookId: p.notebook });
+              else if (p.view && views[p.view] && p.view !== viewId) {
+                useUI.getState().setView(p.view);
+                if (!useUI.getState().notebookSplit) useUI.getState().set({ notebookId: null });
+              }
             }}
             className="rounded-full"
           >
-            <Avatar name={p.user.name} color={p.user.color} size={28} ring />
+            <Avatar name={p.user.name} color={p.user.color} src={p.user.avatarUrl} size={28} ring />
           </button>
         </Tooltip>
       ))}

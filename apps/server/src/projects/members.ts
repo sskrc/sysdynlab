@@ -5,6 +5,7 @@ import { requireUser } from '../auth/sessions';
 import { findUserByEmail } from '../auth/users';
 import type { AppContext } from '../context';
 import { invites, projectMembers, projects, users, type Role } from '../db/schema';
+import { actor, notifyProjectChanged } from '../events/notify';
 import { randomToken } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
 import { emailSchema, normalizeEmail, parseBody, parseUuid } from '../lib/validation';
@@ -22,6 +23,7 @@ export interface MemberDto {
   email: string;
   name: string;
   color: string;
+  avatarUrl: string | null;
   role: Role;
   joinedAt: string;
 }
@@ -43,6 +45,7 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext) {
         email: users.email,
         name: users.name,
         color: users.color,
+        avatarUrl: users.avatarUrl,
         role: projectMembers.role,
         joinedAt: projectMembers.createdAt,
       })
@@ -87,6 +90,9 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!target) throw new HttpError(404, 'user_not_found', 'No user with this email address');
     if (await getRole(db, id, target.id)) throw conflict('already_member', 'This user is already a member');
     await db.insert(projectMembers).values({ projectId: id, userId: target.id, role: body.role });
+    const project = await getProjectSummary(db, user.id, id);
+    ctx.events.publish([target.id], { type: 'project-added', projectId: id, projectName: project.name, by: actor(user) });
+    await notifyProjectChanged(ctx, id, 'members', [target.id]);
     return { member: await memberOrThrow(id, target.id) };
   });
 
@@ -120,7 +126,10 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext) {
         .set({ role: body.role })
         .where(and(eq(projectMembers.projectId, id), eq(projectMembers.userId, targetId)));
     }
-    if (current !== body.role) collab.refreshUserAccess(id, targetId);
+    if (current !== body.role) {
+      collab.refreshUserAccess(id, targetId);
+      await notifyProjectChanged(ctx, id, 'members');
+    }
     return { member: await memberOrThrow(id, targetId) };
   });
 
@@ -138,8 +147,12 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     const targetRole = await getRole(db, id, targetId);
     if (!targetRole) throw new HttpError(404, 'member_not_found', 'Member not found');
+    const { name } = await getProjectSummary(db, user.id, id);
     await db.delete(projectMembers).where(and(eq(projectMembers.projectId, id), eq(projectMembers.userId, targetId)));
     collab.refreshUserAccess(id, targetId);
+    const by = targetId === user.id ? null : actor(user);
+    ctx.events.publish([targetId], { type: 'project-removed', projectId: id, projectName: name, by, deleted: false });
+    await notifyProjectChanged(ctx, id, 'members');
     return { ok: true };
   });
 
@@ -217,12 +230,15 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext) {
     const current = await getRole(db, projectId, user.id);
     if (!current) {
       await db.insert(projectMembers).values({ projectId, userId: user.id, role: row.invite.role });
+      ctx.events.publish([user.id], { type: 'project-added', projectId, projectName: row.projectName, by: null });
+      await notifyProjectChanged(ctx, projectId, 'members', [user.id]);
     } else if (ROLE_RANK[row.invite.role] > ROLE_RANK[current]) {
       await db
         .update(projectMembers)
         .set({ role: row.invite.role })
         .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, user.id)));
       collab.refreshUserAccess(projectId, user.id);
+      await notifyProjectChanged(ctx, projectId, 'members');
     }
     return { project: await getProjectSummary(db, user.id, projectId) };
   });

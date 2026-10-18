@@ -66,6 +66,26 @@ test('SyntheSim is on by default with sliders right next to constants', async ({
   await expect(page.locator('svg.touch-none ~ div').getByTitle('Reset')).toBeVisible();
 });
 
+test('the thumb of a diagram slider stays under the pointer while dragging', async ({ page }) => {
+  const thumb = page.locator('svg.touch-none ~ div').getByRole('slider', { name: 'carrying capacity' });
+  const track = thumb.locator('xpath=ancestor::*[@data-orientation="horizontal"][1]');
+  await expect(thumb).toBeVisible();
+  const box = (await track.boundingBox())!;
+  const t = (await thumb.boundingBox())!;
+  const y = t.y + t.height / 2;
+  await page.mouse.move(t.x + t.width / 2, y);
+  await page.mouse.down();
+  // the value label changes its length and the reset icon appears, but the track keeps its size
+  for (const f of [0.5, 0.6, 0.7, 0.75, 0.65, 0.55, 0.45, 0.35, 0.25, 0.4]) {
+    const x = box.x + box.width * f;
+    await page.mouse.move(x, y);
+    const now = (await thumb.boundingBox())!;
+    expect(Math.abs(now.x + now.width / 2 - x)).toBeLessThan(5);
+    expect((await track.boundingBox())!.width).toBe(box.width);
+  }
+  await page.mouse.up();
+});
+
 test('graphs and tables can be placed on the diagram', async ({ page }) => {
   await click(page, 'Population');
   await page.keyboard.press('p');

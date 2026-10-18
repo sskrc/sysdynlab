@@ -31,7 +31,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db, config, oidc } = ctx;
   const loginLimiter = new RateLimiter(10, 15 * 60 * 1000);
   const ipLimiter = new RateLimiter(100, 15 * 60 * 1000);
-  const registerLimiter = new RateLimiter(20, 60 * 60 * 1000);
+  const registerLimiter = new RateLimiter(config.registrationLimit, 60 * 60 * 1000);
 
   app.get('/api/auth/config', async () => ({
     local: config.authLocal,
@@ -182,6 +182,16 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext) {
 /** Finds or creates the user for an OIDC login (see docs/ARCHITECTURE.md#authentication). */
 async function resolveOidcUser(ctx: AppContext, provider: string, claims: OidcClaims, req: FastifyRequest): Promise<UserRow> {
   const { db } = ctx;
+  // The provider's profile picture becomes the avatar (kept when the provider sends none).
+  const withAvatar = async (user: UserRow): Promise<UserRow> => {
+    if (!claims.picture || claims.picture === user.avatarUrl) return user;
+    const [updated] = await db
+      .update(users)
+      .set({ avatarUrl: claims.picture, updatedAt: new Date() })
+      .where(eq(users.id, user.id))
+      .returning();
+    return updated ?? user;
+  };
   const [existing] = await db
     .select({ user: users, identityId: identities.id })
     .from(identities)
@@ -190,13 +200,13 @@ async function resolveOidcUser(ctx: AppContext, provider: string, claims: OidcCl
     .limit(1);
   if (existing) {
     if (claims.email) await db.update(identities).set({ email: claims.email }).where(eq(identities.id, existing.identityId));
-    return existing.user;
+    return withAvatar(existing.user);
   }
 
   // Already logged in: link this identity to the current account.
   if (req.user) {
     await db.insert(identities).values({ userId: req.user.id, provider, subject: claims.subject, email: claims.email });
-    return req.user;
+    return withAvatar(req.user);
   }
 
   if (claims.email) {
@@ -206,7 +216,7 @@ async function resolveOidcUser(ctx: AppContext, provider: string, claims: OidcCl
         throw new HttpError(409, 'oidc_email_conflict', 'An account with this email already exists');
       }
       await db.insert(identities).values({ userId: byEmail.id, provider, subject: claims.subject, email: claims.email });
-      return byEmail;
+      return withAvatar(byEmail);
     }
   }
 
@@ -214,7 +224,7 @@ async function resolveOidcUser(ctx: AppContext, provider: string, claims: OidcCl
   return db.transaction(async (tx) => {
     const [user] = await tx
       .insert(users)
-      .values({ email: claims.email, name: name.slice(0, 100), color: randomColor() })
+      .values({ email: claims.email, name: name.slice(0, 100), color: randomColor(), avatarUrl: claims.picture })
       .returning();
     await tx.insert(identities).values({ userId: user!.id, provider, subject: claims.subject, email: claims.email });
     return user!;

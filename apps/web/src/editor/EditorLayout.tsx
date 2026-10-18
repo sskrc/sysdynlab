@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Spinner } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
 import { DiagramCanvas } from './canvas/DiagramCanvas';
 import { useUI } from './state/uiStore';
@@ -9,6 +10,9 @@ import { ZoomControls } from './toolbar/ZoomControls';
 import { RightPanel } from './inspector/RightPanel';
 import { ResultsPanel } from './results/ResultsPanel';
 import { Onboarding } from './Onboarding';
+import { useNotebookDoc } from './notebook/hooks';
+
+const NotebookView = lazy(() => import('./notebook/NotebookView'));
 
 export function EditorLayout() {
   const viewId = useUI((s) => s.viewId)!;
@@ -16,23 +20,56 @@ export function EditorLayout() {
   const rightWidth = useUI((s) => s.rightWidth);
   const bottomOpen = useUI((s) => s.bottomOpen);
   const bottomHeight = useUI((s) => s.bottomHeight);
+  const notebookId = useUI((s) => s.notebookId);
+  const split = useUI((s) => s.notebookSplit);
+  const notebookWidth = useUI((s) => s.notebookWidth);
+  const notebookExists = useNotebookDoc((s) => !!notebookId && s.list.some((n) => n.id === notebookId));
+  const notebook = notebookExists ? notebookId : null;
+
+  // the notebook was deleted (possibly by somebody else)
+  useEffect(() => {
+    if (notebookId && !notebookExists) useUI.getState().set({ notebookId: null });
+  }, [notebookId, notebookExists]);
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-bg">
       <TopBar />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
-            <DiagramCanvas viewId={viewId} />
-            <div className="pointer-events-none absolute top-3 left-3 z-10">
-              <ToolPalette />
-            </div>
-            <div className="pointer-events-none absolute right-3 bottom-3 z-10">
-              <ZoomControls />
-            </div>
-            <div className="pointer-events-none absolute bottom-3 left-[72px] z-10">
-              <Onboarding />
-            </div>
+          <div className="flex min-h-0 flex-1">
+            {(!notebook || split) && (
+              <div className="relative min-w-0 flex-1">
+                <DiagramCanvas viewId={viewId} />
+                <div className="pointer-events-none absolute top-3 left-3 z-10">
+                  <ToolPalette />
+                </div>
+                <div className="pointer-events-none absolute right-3 bottom-3 z-10">
+                  <ZoomControls />
+                </div>
+                <div className="pointer-events-none absolute bottom-3 left-[72px] z-10">
+                  <Onboarding />
+                </div>
+              </div>
+            )}
+            {notebook && split && (
+              <ResizeHandle
+                direction="horizontal"
+                onResize={(d) => useUI.getState().set({ notebookWidth: clampSize(notebookWidth - d, 360, window.innerWidth - 480) })}
+              />
+            )}
+            {notebook && (
+              <div style={split ? { width: notebookWidth } : undefined} className={split ? 'min-w-0 shrink-0 border-l border-border' : 'min-w-0 flex-1'}>
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center">
+                      <Spinner className="size-5 text-fg-subtle" />
+                    </div>
+                  }
+                >
+                  <NotebookView key={notebook} nbId={notebook} />
+                </Suspense>
+              </div>
+            )}
           </div>
           <ViewTabs />
           {bottomOpen && (

@@ -21,6 +21,14 @@ const sizes: Record<Size, string> = {
   'icon-sm': 'h-7 w-7 rounded-md',
 };
 
+const BASE =
+  'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-colors select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
+
+/** The classes of a button, for links that look like one. */
+export function buttonClass(variant: Variant = 'secondary', size: Size = 'md', className?: string): string {
+  return cn(BASE, variants[variant], sizes[size], className);
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
@@ -35,14 +43,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-colors select-none',
-        'disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
-        variants[variant],
-        sizes[size],
-        active && 'bg-primary-soft text-primary hover:bg-primary-soft',
-        className,
-      )}
+      className={cn(buttonClass(variant, size), active && 'bg-primary-soft text-primary hover:bg-primary-soft', className)}
       {...props}
     />
   );

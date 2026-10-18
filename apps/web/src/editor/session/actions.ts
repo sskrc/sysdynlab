@@ -14,13 +14,11 @@ import {
   putEntity,
   tidyName,
   uniqueName,
-  validateName,
   type Connector,
   type Dimension,
   type EntityCollection,
   type EntityTypeMap,
   type FlowElement,
-  type GraphElement,
   type GraphDef,
   type Model,
   type Scenario,
@@ -33,7 +31,16 @@ import {
 import { renameInEquation } from '@webvensim/engine';
 import i18n from '@/i18n';
 import { elementGeometry, transformCurvePoint, type Pt } from '../canvas/geometry';
-import { appendTerm, removeTerm } from './equationText';
+// subpaths: the editing operations (and their schemas) are only needed by the notebook kernel
+import { applyModelPatch, diffModels, isEmptyPatch, type ModelPatch } from '@webvensim/edit/patch';
+import {
+  deleteItems as deleteItemsInModel,
+  renameDimension as renameDimensionInModel,
+  renameVariable as renameVariableInModel,
+  setVariableKind as setVariableKindInModel,
+  type ShapeOf,
+} from '@webvensim/edit/refactor';
+import { appendTerm, removeTerm } from '@webvensim/edit/terms';
 import type { CollabSession } from './collab';
 
 /** Transaction origin of local edits (tracked by the per-user undo manager). */
@@ -172,114 +179,36 @@ export class EditorActions {
     this.transact(() => this.patch('variables', varId, patch));
   }
 
+  /**
+   * Runs a refactoring of @webvensim/edit on a copy of the model and writes the
+   * changes as one undo step. `fn` returns false when there is nothing to do.
+   */
+  private edit(fn: (m: Model) => boolean, merge = false): void {
+    if (this.session.readOnly) return;
+    const before = this.model;
+    const draft = structuredClone(before);
+    if (!fn(draft)) return;
+    this.applyPatch(diffModels(before, draft), merge);
+  }
+
+  /** Writes a model patch (e.g. computed by the notebook's Python code) as one undo step. */
+  applyPatch(patch: ModelPatch, merge = false): void {
+    if (isEmptyPatch(patch)) return;
+    this.transact(() => applyModelPatch(this.session.doc, patch), merge);
+  }
+
   /** Renames a variable and rewrites every equation that references it. */
   renameVariable(varId: string, rawName: string): Result {
-    const v = this.model.variables[varId];
-    if (!v) return { ok: false, reason: 'names.notFound' };
-    const newName = tidyName(rawName);
-    if (newName === v.name) return { ok: true };
-    const check = validateName(newName, this.existingNames(), v.name);
-    if (!check.ok) return { ok: false, reason: check.reason };
-    const oldName = v.name;
-    this.transact(() => {
-      this.patch('variables', varId, { name: newName });
-      if (canonicalName(oldName) === canonicalName(newName)) return; // only case/spacing changed
-      for (const other of Object.values(this.model.variables)) {
-        const p: Partial<Variable> = {};
-        const eq = renameInEquation(other.equation ?? '', oldName, newName);
-        if (eq !== (other.equation ?? '')) p.equation = eq;
-        if (other.initial) {
-          const ini = renameInEquation(other.initial, oldName, newName);
-          if (ini !== other.initial) p.initial = ini;
-        }
-        if (other.elementEquations?.length) {
-          let changed = false;
-          const ee = other.elementEquations.map((e) => {
-            const eq2 = renameInEquation(e.equation, oldName, newName);
-            const in2 = e.initial ? renameInEquation(e.initial, oldName, newName) : e.initial;
-            if (eq2 !== e.equation || in2 !== e.initial) changed = true;
-            return { ...e, equation: eq2, ...(in2 !== undefined ? { initial: in2 } : {}) };
-          });
-          if (changed) p.elementEquations = ee;
-        }
-        if (Object.keys(p).length) this.patch('variables', other.id, p);
-      }
-      const oc = canonicalName(oldName);
-      for (const sc of Object.values(this.model.scenarios)) {
-        const keys = Object.keys(sc.overrides);
-        if (!keys.some((k) => canonicalName(k.replace(/\[.*$/, '')) === oc)) continue;
-        const overrides: Record<string, number> = {};
-        for (const [k, val] of Object.entries(sc.overrides)) {
-          const base = k.replace(/\[.*$/, '');
-          overrides[canonicalName(base) === oc ? newName + k.slice(base.length) : k] = val;
-        }
-        this.patch('scenarios', sc.id, { overrides });
-      }
-      // graphs and tables placed on the diagram
-      for (const e of Object.values(this.model.elements)) {
-        if (e.type !== 'graph') continue;
-        const xRenamed = e.xAxis !== undefined && canonicalName(e.xAxis) === oc;
-        if (!xRenamed && !e.series.some((s) => canonicalName(s.replace(/\[.*$/, '')) === oc)) continue;
-        this.patch('elements', e.id, {
-          series: e.series.map((s) => {
-            const base = s.replace(/\[.*$/, '');
-            return canonicalName(base) === oc ? newName + s.slice(base.length) : s;
-          }),
-          ...(xRenamed ? { xAxis: newName } : {}),
-        } as Partial<GraphElement>);
-      }
-      for (const g of Object.values(this.model.graphs)) {
-        if (!g.series.some((s) => canonicalName(s.variable.replace(/\[.*$/, '')) === oc)) continue;
-        this.patch('graphs', g.id, {
-          series: g.series.map((s) => {
-            const base = s.variable.replace(/\[.*$/, '');
-            return canonicalName(base) === oc ? { ...s, variable: newName + s.variable.slice(base.length) } : s;
-          }),
-        });
-      }
-    });
-    return { ok: true };
+    let res: Result = { ok: true };
+    this.edit((m) => (res = renameVariableInModel(m, varId, rawName)).ok);
+    return res;
   }
 
   /** Changes the kind of a variable (aux <-> lookup <-> data, aux <-> stock). */
   setVariableKind(varId: string, kind: VariableKind): Result {
-    const v = this.model.variables[varId];
-    if (!v || v.kind === kind) return { ok: true };
-    const els = Object.values(this.model.elements).filter((e) => 'varId' in e && e.varId === varId);
-    if (v.kind === 'flow' || kind === 'flow') return { ok: false, reason: 'kind.flowFixed' };
-    if (v.kind === 'stock') {
-      const hasPipes = Object.values(this.model.elements).some(
-        (e) => e.type === 'flow' && els.some((s) => s.id === e.from || s.id === e.to),
-      );
-      if (hasPipes) return { ok: false, reason: 'kind.stockHasFlows' };
-    }
-    this.transact(() => {
-      const p: Partial<Variable> = { kind };
-      if (kind === 'stock') {
-        p.initial = v.equation;
-        p.equation = '';
-        p.lookup = undefined;
-      } else if (v.kind === 'stock') {
-        p.equation = v.initial ?? '';
-        p.initial = undefined;
-      }
-      if ((kind === 'lookup' || kind === 'data') && !v.lookup) {
-        p.lookup = { points: kind === 'data' ? [[0, 0], [100, 1]] : [[0, 0], [1, 1]] };
-      }
-      if (kind === 'lookup' || kind === 'data') p.equation = '';
-      this.patch('variables', varId, p);
-      for (const e of els) {
-        if (e.type === 'alias') continue;
-        const want = kind === 'stock' ? 'stock' : 'aux';
-        if (e.type !== want) {
-          const { id, view, x, y, labelPos, style } = e;
-          const next = { id, view, x, y, labelPos, style, type: want, varId } as SketchElement;
-          if (want === 'stock') Object.assign(next, { w: DEFAULT_SIZES.stock.w, h: DEFAULT_SIZES.stock.h });
-          this.put('elements', JSON.parse(JSON.stringify(next)) as SketchElement);
-        }
-      }
-    });
-    return { ok: true };
+    let res: Result = { ok: true };
+    this.edit((m) => (res = setVariableKindInModel(m, varId, kind)).ok);
+    return res;
   }
 
   /* -------------------------------------------------------------- flows */
@@ -507,79 +436,13 @@ export class EditorActions {
     }, merge);
   }
 
-  /** Deletes elements/connectors with Vensim-like cascading rules. */
+  /** Deletes elements/connectors with Vensim-like cascading rules (see @webvensim/edit). */
   deleteItems(ids: string[]): void {
-    const m = this.model;
-    const elIds = new Set(ids.filter((id) => m.elements[id]));
-    const connIds = new Set(ids.filter((id) => m.connectors[id]));
-    // a cloud is the end of a pipe: it is removed only together with its flow(s)
-    for (const id of [...elIds]) {
-      if (m.elements[id].type !== 'cloud') continue;
-      const keptFlow = Object.values(m.elements).some(
-        (e) => e.type === 'flow' && !elIds.has(e.id) && (e.from === id || e.to === id),
-      );
-      if (keptFlow) elIds.delete(id);
-    }
-    if (!elIds.size && !connIds.size) return;
-    this.transact(() => {
-      const elements = Object.values(m.elements);
-      // variables losing their last (non-alias) element
-      const deletedVars = new Set<string>();
-      for (const id of elIds) {
-        const e = m.elements[id];
-        if (!('varId' in e) || e.type === 'alias') continue;
-        const remaining = elements.some(
-          (o) => o.id !== id && !elIds.has(o.id) && 'varId' in o && o.varId === e.varId && o.type !== 'alias',
-        );
-        if (!remaining) deletedVars.add(e.varId);
-      }
-      // aliases of deleted variables
-      for (const e of elements) if (e.type === 'alias' && deletedVars.has(e.varId)) elIds.add(e.id);
-      // flows of deleted flow variables (in other views)
-      for (const e of elements) if (e.type === 'flow' && deletedVars.has(e.varId)) elIds.add(e.id);
-      // stocks deleted: attached flows get clouds
-      for (const e of elements) {
-        if (e.type !== 'flow' || elIds.has(e.id)) continue;
-        for (const end of ['from', 'to'] as const) {
-          const endEl = m.elements[e[end]];
-          if (!endEl || !elIds.has(endEl.id) || endEl.type !== 'stock') continue;
-          const shape = this.shapeOf(endEl);
-          const box = shape.kind === 'rect' ? shape : null;
-          let cx = endEl.x;
-          let cy = endEl.y;
-          if (box) {
-            const dxv = e.x - endEl.x;
-            const dyv = e.y - endEl.y;
-            if (Math.abs(dxv) * box.h >= Math.abs(dyv) * box.w) cx = endEl.x + (Math.sign(dxv) * box.w) / 4;
-            else cy = endEl.y + (Math.sign(dyv) * box.h) / 4;
-          }
-          const cloudId = newId('e');
-          this.put('elements', { id: cloudId, view: e.view, type: 'cloud', x: round1(cx), y: round1(cy) });
-          this.patch('elements', e.id, { [end]: cloudId } as Partial<FlowElement>);
-        }
-      }
-      // deleted flows: remove from stock equations, orphan clouds
-      for (const id of [...elIds]) {
-        const e = m.elements[id];
-        if (e?.type !== 'flow') continue;
-        const fv = m.variables[e.varId];
-        for (const end of ['from', 'to'] as const) {
-          const endEl = m.elements[e[end]];
-          if (!endEl) continue;
-          if (endEl.type === 'stock' && fv && !elIds.has(endEl.id)) this.removeStockTerm(endEl.varId, fv.name);
-          if (endEl.type === 'cloud') {
-            const used = elements.some(
-              (o) => o.type === 'flow' && !elIds.has(o.id) && (o.from === endEl.id || o.to === endEl.id),
-            );
-            if (!used) elIds.add(endEl.id);
-          }
-        }
-      }
-      for (const c of Object.values(m.connectors)) if (elIds.has(c.from) || elIds.has(c.to)) connIds.add(c.id);
-      for (const id of connIds) this.del('connectors', id);
-      for (const id of elIds) this.del('elements', id);
-      for (const id of deletedVars) this.del('variables', id);
-    });
+    const shapeOf: ShapeOf = (el) => {
+      const s = this.shapeOf(el);
+      return s.kind === 'rect' ? { kind: 'rect', w: s.w, h: s.h } : { kind: 'other' };
+    };
+    this.edit((m) => deleteItemsInModel(m, ids, shapeOf));
   }
 
   /* --------------------------------------------------------------- views */
@@ -666,52 +529,9 @@ export class EditorActions {
    * equations (`x[region]`, `SUM(x[region!])`), element equations and other ranges.
    */
   renameDimension(id: string, rawName: string): Result {
-    const d = this.model.dimensions[id];
-    const newName = tidyName(rawName);
-    if (!d) return { ok: false, reason: 'names.notFound' };
-    if (!newName) return { ok: false, reason: 'names.empty' };
-    if (newName === d.name) return { ok: true };
-    const oldC = canonicalName(d.name);
-    const taken = Object.values(this.model.dimensions).some((o) => o.id !== id && canonicalName(o.name) === canonicalName(newName));
-    if (taken) return { ok: false, reason: 'names.duplicate' };
-    const oldName = d.name;
-    const swap = (list: string[] | undefined) =>
-      list?.map((x) => (canonicalName(x.replace(/!$/, '')) === oldC ? newName + (x.endsWith('!') ? '!' : '') : x));
-    const re = (text: string) => renameInEquation(text, oldName, newName, { target: 'subscript' });
-    this.transact(() => {
-      this.patch('dimensions', id, { name: newName });
-      for (const o of Object.values(this.model.dimensions)) {
-        if (o.id === id) continue;
-        const p: Partial<Dimension> = {};
-        if (o.elements.some((e) => canonicalName(e) === oldC)) p.elements = swap(o.elements);
-        if (o.equivalentTo && canonicalName(o.equivalentTo) === oldC) p.equivalentTo = newName;
-        if (o.mappings?.some((mp) => canonicalName(mp.to) === oldC)) {
-          p.mappings = o.mappings.map((mp) => (canonicalName(mp.to) === oldC ? { ...mp, to: newName } : mp));
-        }
-        if (Object.keys(p).length) this.patch('dimensions', o.id, p);
-      }
-      for (const v of Object.values(this.model.variables)) {
-        const p: Partial<Variable> = {};
-        if (v.subscripts?.some((x) => canonicalName(x) === oldC)) p.subscripts = swap(v.subscripts);
-        const eq = re(v.equation ?? '');
-        if (eq !== (v.equation ?? '')) p.equation = eq;
-        if (v.initial) {
-          const ini = re(v.initial);
-          if (ini !== v.initial) p.initial = ini;
-        }
-        if (v.elementEquations?.length) {
-          const next = v.elementEquations.map((ee) => ({
-            ...ee,
-            subscripts: swap(ee.subscripts) ?? ee.subscripts,
-            equation: re(ee.equation),
-            ...(ee.initial ? { initial: re(ee.initial) } : {}),
-          }));
-          if (JSON.stringify(next) !== JSON.stringify(v.elementEquations)) p.elementEquations = next;
-        }
-        if (Object.keys(p).length) this.patch('variables', v.id, p);
-      }
-    });
-    return { ok: true };
+    let res: Result = { ok: true };
+    this.edit((m) => (res = renameDimensionInModel(m, id, rawName)).ok);
+    return res;
   }
 
   deleteDimension(id: string): void {

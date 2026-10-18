@@ -11,7 +11,8 @@ equations, simulation, analysis) and Vensim `.mdl` import/export.
 | `packages/model`  | `@webvensim/model`  | Model schema (types), name rules, Y.Doc <-> JSON mapping. No other deps than `yjs`. |
 | `packages/engine` | `@webvensim/engine` | Equation parser, compiler, simulator (Euler/RK2/RK4), builtin functions, subscripts, units check, analysis (causes/uses/loops), sensitivity analysis. Isomorphic (browser Web Worker + Node). |
 | `packages/mdl`    | `@webvensim/mdl`    | Vensim `.mdl` parser -> `Model`, and `Model` -> `.mdl` writer. |
-| `apps/server`     | `@webvensim/server` | Fastify REST API, auth (local + OIDC/Authentik), PostgreSQL (Drizzle; PGlite fallback for dev), Hocuspocus (Yjs) collaboration WebSocket, snapshots. Serves the built SPA in production. |
+| `packages/edit`   | `@webvensim/edit`   | Model editing shared by the editor and the API: refactorings (rename, delete with cascades, kind changes), name-based editing operations with automatic diagram layout and arrows, model diff -> Y.Doc patch, diagnosis and summaries for scripts/AI. |
+| `apps/server`     | `@webvensim/server` | Fastify REST API, auth (local + OIDC/Authentik), PostgreSQL (Drizzle; PGlite fallback for dev), Hocuspocus (Yjs) collaboration WebSocket, snapshots, MCP server for AI assistants, Agent Skill / Python client downloads. Serves the built SPA in production. |
 | `apps/web`        | `@webvensim/web`    | React SPA (Vite, Tailwind, Radix, CodeMirror, ECharts, i18next). |
 | `deploy/`         | – | Docker Compose (app + postgres, optional Authentik profile + blueprint). |
 
@@ -40,6 +41,52 @@ See `packages/model/src/types.ts` — it is the contract. Key points:
 `Y.Map<id, Y.Map<field, JSONValue>>`. Helpers: `modelToYDoc`, `yDocToModel`,
 `putEntity`, `patchEntity`, `deleteEntity`, `replaceDocContent`,
 `encodeModel`, `decodeModel`.
+
+`doc.getMap('synthesim')` (`getSharedSlidersMap`) holds the SyntheSim slider
+values shared by everybody who has the project open (constant key → number).
+They override constants in the editors' simulations but are not part of the
+`Model` (not exported, not in the undo history). Each user can switch to
+private slider values in the SyntheSim panel (`wv-synthesim-sync` in
+localStorage); viewers follow the shared values but cannot change them.
+
+`doc.getMap('notebooks')` holds the project's Python notebooks (see
+`packages/model/src/notebook.ts`): notebook id → `{ name, order, createdAt,
+cells: Y.Map<cell id, { type, order, source: Y.Text, outputs, executionCount, execution }> }`.
+Cell sources are `Y.Text` (edited together through y-codemirror.next), cells are
+ordered by a fractional `order`, and outputs use the nbformat 4 structure (lossless
+`.ipynb` import/export). Like the SyntheSim map they are not part of the `Model`:
+not exported to `.mdl`, untouched by snapshot restores, copied by "duplicate".
+
+## Python notebooks (`apps/web/src/editor/notebook`)
+
+Python runs in the browser, not on the server: every user who runs a cell uses
+their own kernel, a Web Worker with [Pyodide](https://pyodide.org) (CPython in
+WebAssembly, `kernel/worker.ts`) and an IPython shell (`kernel/python/wv_kernel.py`)
+— magics, `display()`, inline matplotlib (with a Japanese font), completion,
+colored tracebacks, `%pip install` through micropip. Outputs stream to the page,
+are shown at once and written into the shared document (throttled; very large
+values stay local), so collaborators see them without running anything.
+
+| File | Purpose |
+|---|---|
+| `controller.ts` | `NotebookController`: notebook/cell edits (own undo manager), one kernel per notebook, execution queue, local vs. shared outputs, requests from Python (`set_constant`, `add_run`) |
+| `kernel/KernelClient.ts`, `kernel/protocol.ts` | main-thread handle of the worker; interrupt through a `SharedArrayBuffer` (needs cross-origin isolation) |
+| `kernel/runtime.ts` | the kernel itself (platform independent, tested in Node): package loading, PySD install, the `_wv_bridge` module (model → `.mdl` via `@webvensim/mdl`, simulations via `@webvensim/engine`) |
+| `kernel/python/webvensim.py` | the `wv` module users call (`pysd_model`, `results`, `simulate`, `constants`, `variables`, `add_run`, `set_constant`, `save_mdl`, ...) |
+| `kernel/config.ts`, `kernel/python-deps.json` | pinned Pyodide/PySD versions; CDN by default, `/python/` when `scripts/vendor-python.mjs` copied them into the app |
+| `NotebookView.tsx`, `NotebookCell.tsx`, `CellEditor.tsx`, `Outputs.tsx` | UI: Jupyter-like keys, collaborative CodeMirror cells, sanitized rich output |
+
+PySD 3.14 needs a few pure-Python wheels besides Pyodide's packages (installed
+with `deps=False`; `black`, used only to format generated code, is a stub). The
+model reaches PySD through our `.mdl` writer; `pnpm --filter @webvensim/web test kernel`
+runs the kernel, PySD and the starter notebook with a real Pyodide when
+`fixtures-external/pyodide-cache` exists.
+
+Security: notebook output can come from any collaborator, so HTML is sanitized
+(DOMPurify) and rendered in a shadow root with `contain: content`; Markdown is
+sanitized. Notebook code runs with the page's origin, so the API ignores the
+session cookie unless the request also carries the session's proof (see
+*Authentication*), which a Web Worker cannot read.
 
 ## Engine API (`@webvensim/engine`)
 
@@ -117,10 +164,13 @@ Errors: `{ error: { code: string, message: string } }` with proper HTTP status.
 | PATCH | `/api/users/me` | `{ name?, locale?, color? }` | `{ user }` |
 | POST | `/api/users/me/password` | `{ currentPassword?, newPassword }` | `{ ok }` |
 | GET  | `/api/users/me/tokens` | browser session only | `{ tokens: ApiToken[] }` |
-| POST | `/api/users/me/tokens` | `{ name, expiresInDays? }` (browser session only) | `{ token, info }` — token shown once |
+| POST | `/api/users/me/tokens` | `{ name, expiresInDays?, readOnly? }` (browser session only) | `{ token, info }` — token shown once |
 | DELETE | `/api/users/me/tokens/:id` | browser session only | `{ ok }` |
 
 Scripts authenticate with `Authorization: Bearer wvt_...` (personal API token) instead of the cookie.
+`ApiToken = { id, name, prefix, readOnly, createdAt, lastUsedAt, expiresAt }`. A read-only token may only
+make GET requests and `POST …/simulate`, `POST …/edit` with `dryRun`, and `POST /api/mcp` (reading tools);
+anything else is `403 read_only_token`.
 
 `User = { id, email, name, color, locale, hasPassword, providers: string[], createdAt }`
 
@@ -128,14 +178,17 @@ Scripts authenticate with `Authorization: Bearer wvt_...` (personal API token) i
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET    | `/api/projects` | – | `{ projects: ProjectSummary[] }` |
-| POST   | `/api/projects` | `{ name, description?, model?: Model }` | `{ project }` |
+| POST   | `/api/projects` | `{ name, description?, model?: Model, mdl?: string }` | `{ project }` |
 | GET    | `/api/projects/:id` | – | `{ project }` |
 | PATCH  | `/api/projects/:id` | `{ name?, description? }` (editor+) | `{ project }` |
 | DELETE | `/api/projects/:id` | owner only | `{ ok }` |
 | POST   | `/api/projects/:id/duplicate` | `{ name? }` | `{ project }` |
 | GET    | `/api/projects/:id/model` | – | `Model` (JSON) |
+| PUT    | `/api/projects/:id/model` | `Model` (JSON) or `.mdl` text (`text/plain`) (editor+) | `{ ok, warnings, diagnosis }` (snapshot of the previous state first) |
+| GET    | `/api/projects/:id/summary` | – | `ModelSummary & { diagnosis }` (variables by name, flows with their stocks, no geometry) |
+| POST   | `/api/projects/:id/edit` | `{ ops: EditOp[], dryRun?, links?: 'sync'\|'add'\|'none' }` (editor+; dry run: viewer+) | `{ changed, dryRun, results, warnings, diagnosis }` |
 | GET    | `/api/projects/:id/export?format=mdl\|json` | – | file download |
-| POST   | `/api/projects/:id/simulate` | `{ overrides?, settings? }` | `{ time: number[], series: Record<string, number[]>, diagnostics }` |
+| POST   | `/api/projects/:id/simulate` | `{ overrides?, settings?, variables? }` | `{ time: number[], series: Record<string, number[]>, diagnostics, error?, unknownOverrides? }` |
 | GET    | `/api/projects/:id/members` | – | `{ members: Member[] }` |
 | POST   | `/api/projects/:id/members` | `{ email, role }` (owner) | `{ member }` |
 | PATCH  | `/api/projects/:id/members/:userId` | `{ role }` (owner) | `{ member }` |
@@ -150,6 +203,14 @@ Scripts authenticate with `Authorization: Bearer wvt_...` (personal API token) i
 | DELETE | `/api/projects/:id/snapshots/:sid` | editor+ | `{ ok }` |
 | GET    | `/api/projects/:id/snapshots/:sid/model` | – | `Model` |
 | POST   | `/api/collab/token` | `{ projectId }` | `{ token, role }` (short-lived HMAC token for the WebSocket) |
+| GET    | `/api/events` | browser session | Server-Sent Events stream of the user's events (see below) |
+| GET    | `/api/projects/:id/notebooks[/:nb]` | – | notebooks / one notebook (`:nb` = id or name) with sources and output text |
+| POST   | `/api/projects/:id/notebooks/:nb/cells` | `{ cells, after?, run?, timeoutSeconds? }` (editor+) | `{ notebook, cellIds, created, run? }` |
+| PATCH/DELETE | `/api/projects/:id/notebooks/:nb/cells/:cellId` | `{ source }` (editor+) | `{ ok }` |
+| POST   | `/api/projects/:id/notebooks/:nb/run` | `{ cellIds?, timeoutSeconds? }` (editor+) | outputs from the user's browser (see *Notebook runs*) |
+| POST   | `/api/notebook-runs/:rid/claim`, `/api/notebook-runs/:rid/result` | browser session | the editor's side of a notebook run |
+| POST   | `/api/mcp` | JSON-RPC (Model Context Protocol) | see *MCP server* below |
+| GET    | `/api/integrations/skill.zip`, `/api/integrations/webvensim.py` | public | Agent Skill / Python client for this server |
 
 ```ts
 type Role = 'owner' | 'editor' | 'viewer';
@@ -169,6 +230,68 @@ Additions implemented by the server (all backwards compatible):
 - removing a member or changing a role closes/downgrades their live WebSocket connection
 - state-changing requests with an `Origin` other than `PUBLIC_URL` (or `EXTRA_ORIGINS`) get `403 csrf_rejected`
 
+### Editing operations (`@webvensim/edit`)
+
+`EditOp` (`packages/edit/src/ops.ts`, zod schemas with descriptions) addresses variables by
+name: `addVariable`, `updateVariable`, `renameVariable`, `deleteVariable`, `connectFlow`,
+`addLink`, `deleteLink`, `moveVariable`, `moveElement`, `deleteElement`, `addComment`,
+`addGraph`, `addView`, `renameView`, `deleteView`, `setSettings`, `setInfo`, `addDimension`,
+`updateDimension`, `deleteDimension`, `setScenario`, `deleteScenario`. `applyOps(model, ops)`
+validates them (strict objects: unknown fields are errors), applies them to a copy, draws the
+arrows of changed equations, places new elements (`layout.ts`: stocks in rows, pipes routed
+around obstacles, auxiliaries next to related variables, room for SyntheSim sliders and
+sparklines) and returns the result with a `ModelPatch`. The server writes the patch inside
+`collab.mutate` (computed from the live document in the same synchronous step), notifies the
+open editors (`model-edited` stateless message → toast) and, at most every 10 minutes per
+project, saves a snapshot first. The notebook kernel applies the same operations to its copy
+of the model and posts the patch to the page, which writes it as a local, undoable change.
+
+### MCP server
+
+`POST /api/mcp` implements the Model Context Protocol (JSON-RPC 2.0, Streamable HTTP
+transport, stateless: every POST gets a JSON response; `GET`/`DELETE` → 405; protocol versions
+2024-11-05 … 2025-11-25) in `apps/server/src/mcp`. It needs an API token (401 with
+`WWW-Authenticate: Bearer` otherwise). Tools: `list_projects`, `create_project`, `get_model`,
+`edit_model`, `simulate`, `analyze_loops`, `export_mdl`, `list_functions`, `list_snapshots`,
+`create_snapshot`, `restore_snapshot`, `list_notebooks`, `read_notebook`, `add_notebook_cells`,
+`update_notebook_cell`, `run_notebook_cells` (outputs as text, plots as image content); tools that
+write are hidden from read-only tokens. Projects are given by
+id, editor URL or exact name. Tool errors (invalid operations, unknown names) are returned as
+results with `isError: true` so that the model can correct itself. The server instructions
+(`apps/server/src/integrations/guide.ts`) are shared with the Agent Skill's `SKILL.md`.
+
+### Notebook runs
+
+Python runs in the browser, so `…/notebooks/:nb/run` (and MCP `run_notebook_cells`) hands the run
+to a browser of the same user (`apps/server/src/notebooks/runs.ts`): the server sends the user's
+editor connections of the project a `notebook-run` stateless message carrying only a request id;
+a page claims it with its session (first one wins; the others get 409), gets the cell ids, runs
+them through its `NotebookController` like the Run button, and posts the outputs back (text, errors,
+PNG/JPEG; HTML dropped). Because clients can broadcast stateless messages, the message itself
+never makes a page run anything: a request must be claimable by that page's own user. No editor
+connection → `409 no_browser`; not claimed within 20 s → `409 no_browser`; no result within the
+timeout → `{ status: 'timeout' }` (the cells keep running; outputs land in the notebook).
+
+### User events (Server-Sent Events)
+
+`GET /api/events` keeps a `text/event-stream` open for the signed-in user
+(one per tab; heartbeat comments every 25 s; the browser reconnects by itself
+and the client then refetches the project list; tabs hidden for 30 s close
+their stream to free the browser's HTTP/1.1 connections and catch up when shown
+again). Event names equal `type`:
+
+```ts
+type Actor = { id, name } | null              // null: the user did it themselves
+{ type: 'project-added', projectId, projectName, by: Actor }        // created, duplicated, shared, invitation accepted
+{ type: 'project-updated', projectId, reason: 'meta' | 'members' | 'content' }
+{ type: 'project-removed', projectId, projectName, by: Actor, deleted: boolean }
+```
+
+`apps/web/src/lib/serverEvents.tsx` refreshes the affected queries, highlights
+projects that appear in the list and tells the user when somebody else shared
+or unshared a project. The fan-out (`apps/server/src/events/hub.ts`) is in
+process; several server instances would need a pub/sub channel behind it.
+
 ### Collaboration WebSocket
 
 `ws(s)://<host>/collab` — Hocuspocus protocol. Document name = project id.
@@ -176,7 +299,8 @@ The client obtains a token via `POST /api/collab/token` and passes it as the
 Hocuspocus `token`. Viewers get a read-only connection. Awareness state:
 
 ```ts
-{ user: { id, name, color }, view?: string, cursor?: { x, y } | null, selection?: string[], editing?: string /* varId */ }
+{ user: { id, name, color }, view?: string, cursor?: { x, y } | null, selection?: string[], editing?: string /* varId */,
+  slider?: string /* constant key of the shared SyntheSim slider being moved */ }
 ```
 
 The server persists the document (debounced) into `projects.ydoc` and keeps
@@ -191,18 +315,28 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
   provider also works with the same mechanism.
 - Users are matched by `(provider, subject)`; on first login an existing local
   user with the same verified email is linked.
+- Session proof: besides the httpOnly `wv_session` cookie the server sets a
+  readable `wv_csrf` cookie (an HMAC of the session token). Requests authenticated
+  by the session cookie must echo it in the `X-WV-CSRF` header (`?csrf=` for the
+  EventSource of `/api/events`); otherwise they are treated as anonymous. Only the
+  page can read the cookie — not Python running in a notebook's Web Worker. API
+  tokens (`Authorization: Bearer`) are unaffected.
+- Every response carries `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: credentialless` (cross-origin isolation for the
+  notebook kernel's interrupt buffer).
 
 ## Web app structure (`apps/web/src`)
 
 | Path | Purpose |
 |---|---|
-| `editor/session/` | `CollabSession` (Y.Doc + Hocuspocus provider + awareness), `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo), hooks |
+| `editor/session/` | `CollabSession` (Y.Doc + Hocuspocus provider + awareness), `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo; refactorings and patches from `@webvensim/edit`), hooks |
 | `editor/canvas/` | SVG diagram editor: geometry (arcs through a control point, orthogonal pipe routing), nodes, tools, inline editor, context menu, remote cursors |
 | `editor/inspector/` | Variable inspector (CodeMirror equation editor with completion/lint, lookup editor), model panel, SyntheSim |
 | `editor/results/` | ECharts graphs, table, causes strip, runs, sensitivity, optimization |
 | `editor/analysis/` | Check, causes/uses trees, loops, units, equation document |
 | `editor/sim/` | Worker protocol, worker, `SimController` (debounced compile, auto-run, scenarios) |
 | `editor/io/` | `.mdl`/JSON import, `.mdl`/JSON/SVG/PNG/CSV export, templates |
+| `editor/notebook/` | Python notebooks: controller, Pyodide kernel (Web Worker), UI (see *Python notebooks*) |
 | `plugins/` | Plugin registry and engine extension point |
 | `i18n/` | i18next setup, `locales/en.ts` and `locales/ja.ts` (type-checked to have the same keys) |
 
@@ -210,9 +344,9 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
 
 | Command | What |
 |---|---|
-| `pnpm test` | vitest in every package (engine numerics, parser, mdl round trips, server API incl. real WebSocket clients and a mock OIDC provider) |
+| `pnpm test` | vitest in every package (engine numerics, parser, mdl round trips, editing operations and layout, server API incl. real WebSocket clients, a mock OIDC provider, the official MCP SDK client and the Python client) |
 | `pnpm test:compat` | SDXorg Vensim test models: our `.mdl` parser + engine vs. Vensim's reference output |
-| `pnpm e2e` | Playwright browser tests (auth, modeling with the tools, undo/redo, rename, import, two-user collaboration, viewer role) |
+| `pnpm e2e` | Playwright browser tests (auth, modeling with the tools, undo/redo, rename, import, two-user collaboration, viewer role, Python notebook with PySD) |
 
 ## Extensibility
 
@@ -222,4 +356,5 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
   added next to them.
 - Web: a plugin registry (`apps/web/src/plugins`) for result panels,
   exporters/importers and translations. See `docs/EXTENDING.md`.
-- Server: REST API + `/simulate` allow headless use from scripts.
+- Server: REST API (`/edit`, `/simulate`, …), MCP server for AI assistants, Agent Skill and a
+  Python client allow headless use from scripts and AI agents (`docs/EXTENDING.md` §5).

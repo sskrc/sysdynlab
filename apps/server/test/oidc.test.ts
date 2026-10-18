@@ -175,6 +175,20 @@ describe('OIDC login', () => {
     expect(again.headers.location).toBe(`${PUBLIC_URL}/`);
   });
 
+  it('uses the https profile picture as avatar and updates it on later logins', async () => {
+    const meAfter = async (claims: Record<string, unknown>) => {
+      const cb = await oidcLogin(claims, '/');
+      const session = cb.cookies.find((c) => c.name === 'wv_session')!;
+      return (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: session.value } })).json().user;
+    };
+    const base = { sub: 'pic-1', email: 'pic@example.com', email_verified: true, name: 'Pic' };
+    expect((await meAfter({ ...base, picture: 'https://img.example.com/a.png' })).avatarUrl).toBe('https://img.example.com/a.png');
+    expect((await meAfter({ ...base, picture: 'https://img.example.com/b.png' })).avatarUrl).toBe('https://img.example.com/b.png');
+    // kept when the provider sends none or a non-https URL
+    expect((await meAfter(base)).avatarUrl).toBe('https://img.example.com/b.png');
+    expect((await meAfter({ ...base, picture: 'http://img.example.com/c.png' })).avatarUrl).toBe('https://img.example.com/b.png');
+  });
+
   it('links to an existing account with the same verified email', async () => {
     const local = await registerUser(server.app, 'Linked');
     const cb = await oidcLogin({ sub: 'user-2', email: local.email, email_verified: true, name: 'Whatever' });

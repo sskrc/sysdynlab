@@ -18,13 +18,42 @@ const createBody = z.object({
   name: z.string().trim().min(1).max(100),
   /** optional lifetime in days (1..3650); omitted = no expiry */
   expiresInDays: z.number().int().min(1).max(3650).optional(),
+  /** the token can read and simulate, but not change anything */
+  readOnly: z.boolean().optional(),
 });
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** set when the request was authenticated with an API token */
+    apiToken: { id: string; readOnly: boolean } | null;
+  }
+}
+
+/**
+ * Write requests that a read-only token may still make: they compute
+ * something without changing the project (the routes check the details).
+ */
+const READ_ONLY_POSTS = [/^\/api\/projects\/[^/]+\/simulate$/, /^\/api\/projects\/[^/]+\/edit$/, /^\/api\/mcp$/];
+
+/** onRequest helper: rejects changes made with a read-only token. */
+export function enforceReadOnlyToken(req: FastifyRequest): void {
+  if (!req.apiToken?.readOnly || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+  const path = req.url.split('?')[0]!.replace(/\/+$/, '');
+  if (req.method === 'POST' && READ_ONLY_POSTS.some((re) => re.test(path))) return;
+  throw new HttpError(403, 'read_only_token', 'This API token is read-only');
+}
+
+/** Throws when the request was made with a read-only token (for routes that allow both). */
+export function requireWriteAccess(req: FastifyRequest): void {
+  if (req.apiToken?.readOnly) throw new HttpError(403, 'read_only_token', 'This API token is read-only');
+}
 
 function toDto(t: typeof apiTokens.$inferSelect) {
   return {
     id: t.id,
     name: t.name,
     prefix: t.prefix,
+    readOnly: t.readOnly,
     createdAt: t.createdAt.toISOString(),
     lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
     expiresAt: t.expiresAt?.toISOString() ?? null,
@@ -49,6 +78,7 @@ export async function loadApiToken(db: Db, req: FastifyRequest): Promise<void> {
     .limit(1);
   if (!row) throw new HttpError(401, 'invalid_token', 'Invalid or expired API token');
   req.user = row.user;
+  req.apiToken = { id: row.token.id, readOnly: row.token.readOnly };
   if (!row.token.lastUsedAt || now.getTime() - row.token.lastUsedAt.getTime() > TOUCH_INTERVAL_MS) {
     await db.update(apiTokens).set({ lastUsedAt: now }).where(eq(apiTokens.id, row.token.id));
   }
@@ -83,6 +113,7 @@ export function registerTokenRoutes(app: FastifyInstance, ctx: AppContext) {
         name: body.name,
         tokenHash: sha256Hex(token),
         prefix: token.slice(0, API_TOKEN_PREFIX.length + 6),
+        readOnly: body.readOnly ?? false,
         expiresAt: body.expiresInDays ? new Date(Date.now() + body.expiresInDays * 86_400_000) : null,
       })
       .returning();

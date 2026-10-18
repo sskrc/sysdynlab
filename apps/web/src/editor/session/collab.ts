@@ -6,12 +6,30 @@ import { ModelStore } from './ModelStore';
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 
 export interface PeerState {
-  user: { id: string; name: string; color: string };
+  user: { id: string; name: string; color: string; avatarUrl?: string | null };
   view?: string;
   cursor?: { x: number; y: number } | null;
   selection?: string[];
   editing?: string | null;
+  /** key of the shared SyntheSim slider being moved */
+  slider?: string | null;
+  /** notebook open in the main area */
+  notebook?: string | null;
+  /** notebook cell this user's kernel is running */
+  nbRun?: string | null;
+  /** text selection in a notebook cell (Yjs relative positions, see notebook/CellEditor) */
+  textCursor?: { anchor: unknown; head: unknown } | null;
 }
+
+/**
+ * Message from the server (see apps/server/src/collab/hocuspocus.ts): something outside the
+ * document changed, or the model was changed through the API / by an AI assistant (MCP).
+ */
+export type CollabNotice =
+  | { type: 'project-updated'; reason: 'meta' | 'members' }
+  | { type: 'model-edited'; by: { id: string; name: string }; via: 'api' | 'mcp'; count: number }
+  /** an AI assistant / script of this user wants cells run here (only a hint: the request is claimed through the API) */
+  | { type: 'notebook-run'; requestId: string };
 
 export interface Peer extends PeerState {
   clientId: number;
@@ -29,6 +47,7 @@ export class CollabSession {
   /** number of local updates not yet acknowledged by the server */
   unsynced = 0;
   private listeners = new Set<() => void>();
+  private noticeListeners = new Set<(n: CollabNotice) => void>();
   private peersCache: Peer[] = [];
 
   constructor(
@@ -66,10 +85,19 @@ export class CollabSession {
         this.authError = reason || 'forbidden';
         this.emit();
       },
+      onStateless: ({ payload }) => {
+        let notice: CollabNotice;
+        try {
+          notice = JSON.parse(payload) as CollabNotice;
+        } catch {
+          return;
+        }
+        this.noticeListeners.forEach((l) => l(notice));
+      },
     });
     const awareness = this.provider.awareness;
     awareness?.setLocalState({
-      user: { id: user.id, name: user.name || user.email, color: user.color },
+      user: { id: user.id, name: user.name || user.email, color: user.color, avatarUrl: user.avatarUrl },
     } satisfies PeerState);
     awareness?.on('change', () => {
       this.peersCache = this.computePeers();
@@ -100,6 +128,12 @@ export class CollabSession {
     aw.setLocalState({ ...cur, ...patch });
   }
 
+  /** Server notices, e.g. that the project was renamed. */
+  onNotice(l: (n: CollabNotice) => void): () => void {
+    this.noticeListeners.add(l);
+    return () => this.noticeListeners.delete(l);
+  }
+
   subscribe = (l: () => void): (() => void) => {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -118,5 +152,6 @@ export class CollabSession {
     this.store.destroy();
     this.doc.destroy();
     this.listeners.clear();
+    this.noticeListeners.clear();
   }
 }

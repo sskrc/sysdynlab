@@ -37,6 +37,8 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().optional(),
   AUTH_LOCAL: boolish.default(true),
   AUTH_REGISTRATION: boolish.default(true),
+  /** sign-ups allowed per IP address and hour */
+  AUTH_REGISTRATION_LIMIT: z.coerce.number().int().positive().default(20),
   OIDC_PROVIDERS: z.string().optional(),
   WEB_DIST: z.string().optional(),
   TRUST_PROXY: boolish.default(false),
@@ -57,6 +59,8 @@ export interface Config {
   sessionSecret: string;
   authLocal: boolean;
   authRegistration: boolean;
+  /** sign-ups allowed per IP address and hour */
+  registrationLimit: number;
   oidcProviders: OidcProviderConfig[];
   webDist?: string;
   trustProxy: boolean;
@@ -145,6 +149,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sessionSecret,
     authLocal: e.AUTH_LOCAL,
     authRegistration: e.AUTH_REGISTRATION,
+    registrationLimit: e.AUTH_REGISTRATION_LIMIT,
     oidcProviders,
     webDist: e.WEB_DIST || undefined,
     trustProxy: e.TRUST_PROXY,

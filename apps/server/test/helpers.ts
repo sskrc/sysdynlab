@@ -1,6 +1,7 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp, type WebVensimApp } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
+import { PROOF_HEADER, sessionProof } from '../src/auth/sessions';
 
 export const PUBLIC_URL = 'http://localhost:5173';
 
@@ -52,18 +53,25 @@ export async function registerUser(app: FastifyInstance, name = 'User'): Promise
   return { id: body.user.id, email, name, cookie: sessionCookie(res) };
 }
 
+/** Headers the web app sends with the session cookie (see PROOF_HEADER). */
+export function proofHeaders(cookie: string): Record<string, string> {
+  return { [PROOF_HEADER]: sessionProof(testConfig(), cookie) };
+}
+
 /** inject() as the given user */
 export function as(app: FastifyInstance, user: TestUser | null) {
-  const req = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
+  const req = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
     app.inject({
       method,
       url,
       ...(payload !== undefined ? { payload: payload as object } : {}),
       cookies: user ? { wv_session: user.cookie } : {},
+      headers: user ? proofHeaders(user.cookie) : {},
     });
   return {
     get: (url: string) => req('GET', url),
     post: (url: string, payload: unknown = {}) => req('POST', url, payload),
+    put: (url: string, payload: unknown = {}) => req('PUT', url, payload),
     patch: (url: string, payload: unknown = {}) => req('PATCH', url, payload),
     del: (url: string) => req('DELETE', url),
   };

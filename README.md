@@ -29,8 +29,24 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 - **モンテカルロ感度分析**（一様・正規・三角分布、ラテン超方格、信頼区間の帯グラフ）
 - **最適化・キャリブレーション**（Nelder–Mead。最大化・最小化・データへの当てはめ）
 
+**Python ノートブック（PySD 連携）**
+- Jupyter のようなノートブックをプロジェクトに追加できます（画面上部の「Python」ボタン）。Python はブラウザ内で動くので（[Pyodide](https://pyodide.org)）、サーバー側の準備は不要です
+- 開いているモデルを `wv` モジュールでいつでも最新の状態のまま利用：`wv.pysd_model()` で [PySD](https://pysd.readthedocs.io) に変換・実行、`wv.results()` で WebVensim の実行結果（SyntheSim の値を含む）を pandas DataFrame で取得、`wv.simulate(params)` で高速な再計算
+- 結果をエディタに戻せます：`wv.add_run(df, "名前")` で PySD などの結果を WebVensim のグラフに追加して比較、`wv.set_constant("名前", 値)` でモデルの定数を変更
+- numpy・pandas・SciPy・matplotlib（日本語ラベル対応）・scikit-learn など。`import` で自動読み込み、`%pip install` で追加
+- セルは共同編集（相手のカーソルも表示）、出力は共有。IPython 互換（`%time`、`?` ヘルプ、補完、色付きトレースバック）、中断・再起動、Markdown セル、`.ipynb` の読み込み・書き出し、図とノートブックの左右並べ表示
+
+**AI アシスタント・スクリプト連携**
+- お使いの AI（Claude Code、Claude Desktop、Cursor、VS Code など）を WebVensim の **MCP サーバー**（`/api/mcp`）に接続すると、AI がモデルを読み、ストック・フロー・変数を追加・変更し、シミュレーションやループ分析まで行えます。変更はエディタにリアルタイムで反映され、変更前の状態は履歴に自動保存されます
+- **編集 API**（`POST /api/projects/:id/edit`）：変数名で指定する「操作」のリストでモデルを編集（全件成功か全件失敗）。新しい要素は関連する変数の近くに自動配置され、式に必要な矢印も自動で描かれます。結果としてモデルの診断（エラー・警告）が返ります
+- **Agent Skill**（Claude Code などのエージェント向け）と、依存パッケージ不要の **Python クライアント**（ライブラリ兼コマンドラインツール）を設定画面からダウンロード可能
+- ノートブックの Python からも `wv.add_stock()`、`wv.add_flow()`、`wv.edit([...])` などでモデルを直接編集（Ctrl+Z で元に戻せます）
+- API トークンは読み取り専用にもできます。設定方法は「アカウント設定 ▸ AI アシスタント・スクリプト連携」に表示されます（詳細: [docs/EXTENDING.md](docs/EXTENDING.md)）
+
 **共同作業とアカウント**
 - 同じプロジェクトを複数人でリアルタイム編集（Yjs CRDT）。相手のカーソル・選択・編集中の変数が見えます
+- SyntheSim のスライダーの値も全員で共有（誰が動かしているか表示。パネルで自分だけの値に切り替え可能）
+- プロジェクト一覧はリアルタイムに更新（SSE）。共有されたプロジェクトがすぐに現れ、通知が表示されます
 - アカウント（メール＋パスワード）と OIDC ログイン。**Authentik 経由で Google ログイン**に対応
 - メンバー招待（編集者/閲覧者）、招待リンク、バージョン履歴（保存・復元）
 
@@ -41,7 +57,7 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 
 **その他**
 - 日本語 / 英語 UI（切替可能、ユーザーごとに保存）、ライト / ダークテーマ
-- プラグイン機構（関数・インポーター・エクスポーター・結果パネル）と REST API
+- プラグイン機構（関数・インポーター・エクスポーター・結果パネル）と REST API・MCP
 
 ## すぐに試す（開発環境）
 
@@ -53,6 +69,11 @@ pnpm dev          # API サーバー (:4000) と Web (:5173) を起動
 ```
 
 ブラウザで http://localhost:5173 を開き、「新規登録」からアカウントを作成します。
+
+VS Code のポート転送や SSH 越しなど、ブラウザが別のマシンにある場合は `pnpm dev` の代わりに
+`pnpm dev:remote` を使ってください。最適化済みのビルドを圧縮して配信するため、初回表示が大幅に速くなります
+（開発サーバーは約 900 個・15〜30 MB のファイルを読み込みますが、こちらは数個・1 MB 未満）。
+コードを変更すると自動で再ビルドされます（ブラウザの再読み込みで反映）。
 テンプレート（ティーカップの冷却、人口モデル、日本語の SIR モデル）から始めるか、Vensim の `.mdl` を読み込んでください。
 
 ## 本番環境（Docker Compose）
@@ -78,6 +99,7 @@ Authentik と Google ログインの設定手順は [docs/DEPLOYMENT.md](docs/DE
 | 矢印を曲げる | 矢印を選択して中央の丸いハンドルをドラッグ |
 | パン / ズーム | `Space`＋ドラッグ、ホイール / `Ctrl`＋ホイール |
 | 実行 | `Ctrl+Enter`（自動実行もオン） |
+| Python ノートブック | 上部の「Python」ボタン。セルの実行は `Shift+Enter`、補完は `Tab`、`Esc` のあと `A`/`B` でセル追加 |
 
 その他のショートカットは画面右上の「…」→「キーボードショートカット」、関数一覧は「関数リファレンス」にあります。
 
@@ -88,8 +110,9 @@ Authentik と Google ログインの設定手順は [docs/DEPLOYMENT.md](docs/DE
 | `packages/model` | モデルのスキーマと Yjs ドキュメントとの変換 |
 | `packages/engine` | 式パーサ、コンパイラ、シミュレーター、関数、単位、分析、感度分析、最適化 |
 | `packages/mdl` | Vensim `.mdl` の読み込み・書き出し、サンプルモデル |
-| `apps/server` | Fastify + Drizzle（PostgreSQL / PGlite）、認証、REST API、Hocuspocus（同時編集） |
-| `apps/web` | React + Vite + Tailwind の Web アプリ |
+| `packages/edit` | モデル編集の共通ロジック（名前変更・削除などのリファクタリング、編集操作、自動レイアウト）。エディタ・API・ノートブックで共用 |
+| `apps/server` | Fastify + Drizzle（PostgreSQL / PGlite）、認証、REST API、Hocuspocus（同時編集）、MCP サーバー |
+| `apps/web` | React + Vite + Tailwind の Web アプリ（`src/editor/notebook` が Python ノートブックとカーネル） |
 | `deploy/` | Docker Compose、Authentik ブループリント |
 
 詳しくは [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、拡張方法は [docs/EXTENDING.md](docs/EXTENDING.md) を参照してください。
@@ -123,11 +146,25 @@ WebVensim is a browser-based system dynamics modeling tool for teams.
   (incl. phase plots) placed on the diagram, saved runs and shared
   scenarios, causes/uses trees, loop detection with highlighting, units check, **Monte Carlo sensitivity** and
   **optimization/calibration**.
-- **Collaboration:** real-time co-editing (Yjs) with live cursors and selections, accounts, OIDC login
+- **Python notebooks:** Jupyter-like notebooks in each project, running Python in the browser (Pyodide):
+  `wv.pysd_model()` translates the current model with [PySD](https://pysd.readthedocs.io), `wv.results()` / `wv.simulate()`
+  give WebVensim's results as pandas DataFrames, and `wv.add_run()` / `wv.set_constant()` send results and changes back
+  to the editor. IPython-compatible (magics, help, completion, matplotlib), collaborative cells with shared outputs,
+  `.ipynb` import/export.
+- **AI assistants & scripts:** an **MCP server** (`/api/mcp`) lets AI assistants (Claude Code, Claude Desktop, Cursor,
+  VS Code, …) read, build, edit and simulate models, live in front of the user; a name-based **editing API**
+  (`POST /api/projects/:id/edit`) with automatic diagram layout and arrows; a downloadable **Agent Skill** and a
+  dependency-free **Python client**; notebooks edit the open model with `wv.add_stock()`, `wv.edit([...])`, …
+  (undoable). Read-only API tokens.
+- **Collaboration:** real-time co-editing (Yjs) with live cursors and selections, shared SyntheSim slider values
+  (with who is moving them; private values on request), a project list that updates live over Server-Sent Events
+  (projects shared with you appear right away, with a notification), accounts, OIDC login
   (**Google via Authentik**), editor/viewer roles, invitation links, version history.
 - **Compatibility:** Vensim `.mdl` import/export (including graphs, tables and sliders placed on the sketch and custom graphs); 125 SDXorg test models match Vensim's output within 0.1 %.
 - **i18n & extensibility:** English/Japanese UI, light/dark theme, plugin registry and REST API.
 
 Quick start: `pnpm install && pnpm dev`, then open http://localhost:5173.
+When the browser is on another machine (VS Code port forwarding, SSH), use `pnpm dev:remote` instead: it serves the
+optimized, compressed build (a few files under 1 MB instead of ~900 modules) and rebuilds on changes (reload to see them).
 Production: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Extending: [docs/EXTENDING.md](docs/EXTENDING.md).

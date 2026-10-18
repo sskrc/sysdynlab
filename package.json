@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @webvensim/server --filter @webvensim/web dev",
+    "dev:remote": "pnpm --parallel --filter @webvensim/server --filter @webvensim/web dev:remote",
     "dev:server": "pnpm --filter @webvensim/server dev",
     "dev:web": "pnpm --filter @webvensim/web dev",
     "build": "pnpm -r build",

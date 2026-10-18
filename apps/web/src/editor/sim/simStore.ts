@@ -1,5 +1,6 @@
+import type * as Y from 'yjs';
 import { create } from 'zustand';
-import type { Model } from '@webvensim/model';
+import { getSharedSlidersMap, type Model } from '@webvensim/model';
 import { SERIES_COLORS } from '@/lib/utils';
 import type { ModelStore } from '../session/ModelStore';
 import type { ConstantInfo, Diagnostic, OutputInfo, RunData, RunRequest } from './protocol';
@@ -36,7 +37,12 @@ export interface SimState {
   compare: string[];
   autoRun: boolean;
   synthesim: boolean;
-  /** SyntheSim slider overrides (constant key -> value) */
+  /**
+   * SyntheSim slider values are shared with everybody who has the project open
+   * (kept in the project's Y.Doc); otherwise they are private to this browser tab.
+   */
+  syncSliders: boolean;
+  /** SyntheSim slider overrides (constant key -> value), shared or private (see syncSliders) */
   overrides: Record<string, number>;
   /** model changed since the last run */
   stale: boolean;
@@ -61,6 +67,7 @@ const initial: SimState = {
   compare: [],
   autoRun: true,
   synthesim: false,
+  syncSliders: true,
   overrides: {},
   stale: true,
   lastCompileMs: 0,
@@ -71,14 +78,31 @@ const initial: SimState = {
 export const useSim = create<SimState>(() => ({ ...initial }));
 
 const SYNTHESIM_KEY = 'wv-synthesim';
+const SYNC_SLIDERS_KEY = 'wv-synthesim-sync';
+/** Transaction origin of slider changes (not part of the undo history). */
+const SLIDER_ORIGIN = { source: 'synthesim' };
 
-/** SyntheSim is on unless the user turned it off in this browser. */
-function synthesimPreference(): boolean {
+/** On unless the user turned it off in this browser. */
+function preference(key: string): boolean {
   try {
-    return localStorage.getItem(SYNTHESIM_KEY) !== 'off';
+    return localStorage.getItem(key) !== 'off';
   } catch {
     return true;
   }
+}
+
+function storePreference(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Where the shared slider values live and whether this user may change them. */
+export interface SharedSliders {
+  doc: Y.Doc;
+  canWrite(): boolean;
 }
 
 function groupBy<T>(items: T[], key: (t: T) => string | undefined): Record<string, T[]> {
@@ -103,12 +127,42 @@ export class SimController {
   private unsub: () => void;
   private runQueued = false;
   private running = false;
+  private readonly sharedSliders: Y.Map<number>;
 
-  constructor(private readonly store: ModelStore) {
-    useSim.setState({ ...initial, synthesim: synthesimPreference(), saved: [], compare: [] });
+  constructor(
+    private readonly store: ModelStore,
+    private readonly shared: SharedSliders,
+  ) {
+    this.sharedSliders = getSharedSlidersMap(shared.doc);
+    const syncSliders = preference(SYNC_SLIDERS_KEY);
+    useSim.setState({
+      ...initial,
+      synthesim: preference(SYNTHESIM_KEY),
+      syncSliders,
+      overrides: syncSliders ? this.readShared() : {},
+      saved: [],
+      compare: [],
+    });
     this.unsub = store.subscribe(() => this.onModelChange());
+    this.sharedSliders.observe(this.onSharedSliders);
     this.schedule(0);
   }
+
+  private readShared(): Record<string, number> {
+    const out: Record<string, number> = {};
+    this.sharedSliders.forEach((v, k) => {
+      if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    });
+    return out;
+  }
+
+  /** Somebody (possibly this tab) moved a shared slider. */
+  private onSharedSliders = () => {
+    const s = useSim.getState();
+    if (!s.syncSliders) return;
+    useSim.setState({ overrides: this.readShared() });
+    if (s.synthesim) void this.run();
+  };
 
   private lastScenarios: Model['scenarios'] | null = null;
   private scenarioTimer: ReturnType<typeof setTimeout> | null = null;
@@ -251,7 +305,44 @@ export class SimController {
     return run;
   }
 
+  /**
+   * Adds results computed elsewhere (e.g. PySD in a notebook) as a saved run shown next to the
+   * current one. A run with the same name from the same source is replaced.
+   */
+  addExternalRun(source: string, name: string, time: Float64Array, series: Record<string, Float64Array>, color?: string): Run {
+    const { saved, compare } = useSim.getState();
+    const prev = saved.find((r) => r.id.startsWith(`${source}:`) && r.name === name);
+    const run: Run = {
+      id: prev?.id ?? `${source}:${++runSeq}:${Date.now()}`,
+      name,
+      kind: 'saved',
+      color: color || prev?.color || SERIES_COLORS[(saved.length + 1) % SERIES_COLORS.length],
+      time,
+      series,
+      createdAt: Date.now(),
+    };
+    useSim.setState({
+      saved: prev ? saved.map((r) => (r === prev ? run : r)) : [...saved, run],
+      compare: compare.includes(run.id) ? compare : [...compare, run.id],
+    });
+    return run;
+  }
+
+  /** Whether this user can move the sliders (viewers cannot change shared values). */
+  canMoveSliders(): boolean {
+    return !useSim.getState().syncSliders || this.shared.canWrite();
+  }
+
   setOverride(key: string, value: number | undefined): void {
+    if (useSim.getState().syncSliders) {
+      if (!this.shared.canWrite()) return;
+      // the observer updates the state and re-runs, here and for everybody else
+      this.shared.doc.transact(() => {
+        if (value === undefined) this.sharedSliders.delete(key);
+        else this.sharedSliders.set(key, value);
+      }, SLIDER_ORIGIN);
+      return;
+    }
     const o = { ...useSim.getState().overrides };
     if (value === undefined) delete o[key];
     else o[key] = value;
@@ -260,23 +351,39 @@ export class SimController {
   }
 
   resetOverrides(): void {
+    if (useSim.getState().syncSliders) {
+      if (!this.shared.canWrite()) return;
+      this.shared.doc.transact(() => {
+        for (const key of [...this.sharedSliders.keys()]) this.sharedSliders.delete(key);
+      }, SLIDER_ORIGIN);
+      return;
+    }
     useSim.setState({ overrides: {} });
     void this.run();
   }
 
   setSynthesim(on: boolean): void {
-    useSim.setState({ synthesim: on, ...(on ? {} : { overrides: {} }) });
-    try {
-      localStorage.setItem(SYNTHESIM_KEY, on ? 'on' : 'off');
-    } catch {
-      /* ignore */
-    }
+    // stopping SyntheSim drops private values; shared ones stay for the others
+    const overrides = useSim.getState().syncSliders ? this.readShared() : {};
+    useSim.setState({ synthesim: on, ...(on ? {} : { overrides }) });
+    storePreference(SYNTHESIM_KEY, on);
+    void this.run();
+  }
+
+  /**
+   * Switches between shared and private slider values. Going private keeps the
+   * current values as a starting point; going shared adopts the shared values.
+   */
+  setSyncSliders(on: boolean): void {
+    useSim.setState({ syncSliders: on, overrides: on ? this.readShared() : { ...useSim.getState().overrides } });
+    storePreference(SYNC_SLIDERS_KEY, on);
     void this.run();
   }
 
   destroy(): void {
     if (this.timer) clearTimeout(this.timer);
     if (this.scenarioTimer) clearTimeout(this.scenarioTimer);
+    this.sharedSliders.unobserve(this.onSharedSliders);
     this.unsub();
     this.client.terminate();
   }

@@ -1,11 +1,11 @@
 import * as SL from '@radix-ui/react-slider';
 import { RotateCcw } from 'lucide-react';
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import type { SketchElement } from '@webvensim/model';
 import { cn, formatNumber } from '@/lib/utils';
-import { useEditor } from '../session/hooks';
+import { useEditor, usePeers, useSessionState } from '../session/hooks';
 import { useSim } from '../sim/simStore';
 import { sliderRange } from '../sim/sliderRange';
 import type { ConstantInfo } from '../sim/protocol';
@@ -13,14 +13,18 @@ import { useUI, type Viewport } from '../state/uiStore';
 import type { ElementGeometry } from './geometry';
 import { layoutSliders, type Rect } from './sliderLayout';
 
-const WIDTH = 108;
+const WIDTH = 120;
 const HEIGHT = 22;
+/** Longest value label (in characters) that gets its full width; longer ones are cut off. */
+const MAX_LABEL_CHARS = 8;
 /** Below this zoom the diagram is too small for readable sliders. */
 const MIN_ZOOM = 0.45;
 
 /**
  * SyntheSim sliders drawn right next to each constant in the diagram.
  * Moving a slider re-simulates instantly; the model itself is not changed.
+ * Values are shared with collaborators unless sharing is turned off (see SimController);
+ * a slider somebody else is moving shows their name.
  * Sliders never overlap each other and avoid covering labels, mini graphs and graphs.
  */
 export function ConstantSliders({
@@ -32,9 +36,18 @@ export function ConstantSliders({
   geoms: Map<string, ElementGeometry>;
   viewport: Viewport;
 }) {
-  const { synthesim, constants, overrides, hasRun } = useSim(
-    useShallow((s) => ({ synthesim: s.synthesim, constants: s.constants, overrides: s.overrides, hasRun: !!s.current })),
+  const { synthesim, constants, overrides, hasRun, shared } = useSim(
+    useShallow((s) => ({
+      synthesim: s.synthesim,
+      constants: s.constants,
+      overrides: s.overrides,
+      hasRun: !!s.current,
+      shared: s.syncSliders,
+    })),
   );
+  // viewers follow shared sliders but cannot move them
+  const locked = useSessionState((s) => s.readOnly) && shared;
+  const movers = useSliderMovers(shared);
   const sparklines = useUI((s) => s.showSparklines) && hasRun;
   // scalar constants by variable id (subscripted constants stay in the SyntheSim panel)
   const byVar = useMemo(() => {
@@ -88,7 +101,20 @@ export function ConstantSliders({
         y2: below ? sy(b.y + b.h) : sy(b.y),
       });
     }
-    sliders.push(<ConstantSlider key={el.id} c={c} value={overrides[c.key]} left={left} top={top} />);
+    const mover = movers.get(c.key);
+    sliders.push(
+      <ConstantSlider
+        key={el.id}
+        c={c}
+        value={overrides[c.key]}
+        left={left}
+        top={top}
+        shared={shared}
+        locked={locked}
+        moverName={mover?.user.name}
+        moverColor={mover?.user.color}
+      />,
+    );
   }
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -104,39 +130,111 @@ export function ConstantSliders({
   );
 }
 
+/** Collaborators currently moving a shared slider, by constant key. */
+export function useSliderMovers(shared: boolean) {
+  const peers = usePeers();
+  return useMemo(() => {
+    const m = new Map<string, (typeof peers)[number]>();
+    if (shared) for (const p of peers) if (p.slider) m.set(p.slider, p);
+    return m;
+  }, [peers, shared]);
+}
+
+/** Tells collaborators which shared slider this user is moving (between pointer down and release). */
+export function useAnnounceSlider(key: string, shared: boolean) {
+  const { session } = useEditor();
+  const moving = useRef(false);
+  const release = () => {
+    if (!moving.current) return;
+    moving.current = false;
+    session.setPresence({ slider: null });
+  };
+  // e.g. the slider disappears while it is being dragged (zoomed out)
+  const releaseRef = useRef(release);
+  releaseRef.current = release;
+  useEffect(() => () => releaseRef.current(), []);
+  return {
+    onMove: () => {
+      if (!shared || moving.current) return;
+      moving.current = true;
+      session.setPresence({ slider: key });
+    },
+    onRelease: release,
+  };
+}
+
 const ConstantSlider = memo(function ConstantSlider({
   c,
   value,
   left,
   top,
+  shared,
+  locked,
+  moverName,
+  moverColor,
 }: {
   c: ConstantInfo;
   value: number | undefined;
   left: number;
   top: number;
+  shared: boolean;
+  locked: boolean;
+  moverName?: string;
+  moverColor?: string;
 }) {
   const { t } = useTranslation();
   const { sim } = useEditor();
-  const r = sliderRange(c);
+  const announce = useAnnounceSlider(c.key, shared);
+  const r = useMemo(() => sliderRange(c), [c]);
+  // the value label has a fixed width, so that the track does not change its size
+  // (and move the thumb away from the pointer) while dragging
+  const chars = useMemo(() => labelChars(r, c.value), [r, c.value]);
   const cur = value ?? c.value;
   const changed = value !== undefined && value !== c.value;
+  const labelStyle = { width: `calc(${chars}ch + 12px)` };
   return (
     <div
-      className="pointer-events-auto absolute flex items-center gap-1 rounded-full border border-border bg-surface/95 pr-1.5 pl-2 shadow-card backdrop-blur hover:z-10 focus-within:z-10 hover:border-primary"
-      style={{ left, top, width: WIDTH, height: HEIGHT }}
-      title={`${c.name}: ${formatNumber(r.min)} – ${formatNumber(r.max)}`}
+      className={cn(
+        'pointer-events-auto absolute flex items-center gap-1 rounded-full border border-border bg-surface/95 pr-1.5 pl-2 shadow-card backdrop-blur hover:z-10 focus-within:z-10',
+        !locked && 'hover:border-primary',
+      )}
+      style={{
+        left,
+        top,
+        width: WIDTH,
+        height: HEIGHT,
+        ...(moverColor ? { borderColor: moverColor, boxShadow: `0 0 0 1px ${moverColor}` } : {}),
+      }}
+      title={
+        moverName
+          ? t('synthesim.peerMoving', { name: moverName })
+          : `${c.name}: ${formatNumber(r.min)} – ${formatNumber(r.max)}`
+      }
       // keep the canvas from treating slider drags as diagram interactions
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.stopPropagation()}
     >
+      {moverName && (
+        <span
+          className="pointer-events-none absolute -top-3.5 left-2 rounded px-1 text-[9px] leading-[13px] font-medium whitespace-nowrap text-white"
+          style={{ background: moverColor }}
+        >
+          {moverName}
+        </span>
+      )}
       <SL.Root
-        className="relative flex h-4 min-w-0 flex-1 touch-none items-center select-none"
+        className="relative flex h-4 min-w-0 flex-1 touch-none items-center select-none data-[disabled]:opacity-60"
         min={r.min}
         max={r.max}
         step={r.step}
         value={[cur]}
-        onValueChange={([v]) => sim.setOverride(c.key, v)}
+        disabled={locked}
+        onValueChange={([v]) => {
+          announce.onMove();
+          sim.setOverride(c.key, v);
+        }}
+        onValueCommit={announce.onRelease}
       >
         <SL.Track className="relative h-1 grow overflow-hidden rounded-full bg-surface-3">
           <SL.Range className={cn('absolute h-full', changed ? 'bg-warning' : 'bg-primary')} />
@@ -151,17 +249,34 @@ const ConstantSlider = memo(function ConstantSlider({
       </SL.Root>
       {changed ? (
         <button
-          className="flex shrink-0 items-center gap-0.5 rounded-full px-0.5 font-mono text-[10px] font-semibold text-fg tabular-nums hover:bg-surface-2"
+          className="flex shrink-0 items-center gap-0.5 overflow-hidden rounded-full font-mono text-[10px] font-semibold text-fg tabular-nums hover:bg-surface-2 disabled:hover:bg-transparent"
+          style={labelStyle}
+          disabled={locked}
           onClick={() => sim.setOverride(c.key, undefined)}
           aria-label={t('synthesim.reset')}
           title={t('synthesim.reset')}
         >
-          {formatNumber(cur, 3)}
-          <RotateCcw className="size-2.5 text-fg-subtle" />
+          <span className="min-w-0 flex-1 text-right">{formatNumber(cur, 3)}</span>
+          <RotateCcw className="size-2.5 shrink-0 text-fg-subtle" />
         </button>
       ) : (
-        <span className="shrink-0 font-mono text-[10px] text-fg-muted tabular-nums">{formatNumber(cur, 3)}</span>
+        <span className="flex shrink-0 items-center gap-0.5 overflow-hidden font-mono text-[10px] text-fg-muted tabular-nums" style={labelStyle}>
+          <span className="min-w-0 flex-1 text-right">{formatNumber(cur, 3)}</span>
+          {/* room for the reset icon shown once the value is changed */}
+          <span className="size-2.5 shrink-0" />
+        </span>
       )}
     </div>
   );
 });
+
+/** Characters of the longest value label the slider can show (sampling the values it can snap to). */
+export function labelChars(r: { min: number; max: number; step: number }, value: number): number {
+  let n = formatNumber(value, 3).length;
+  const steps = Math.max(1, Math.round((r.max - r.min) / r.step));
+  const samples = Math.min(steps, 400);
+  for (let i = 0; i <= samples && n < MAX_LABEL_CHARS; i++) {
+    n = Math.max(n, formatNumber(r.min + Math.round((i * steps) / samples) * r.step, 3).length);
+  }
+  return Math.min(n, MAX_LABEL_CHARS);
+}

@@ -34,6 +34,7 @@ import { canvasCommands } from './commands';
 const GRID = 20;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
+const GESTURE_EVENTS = ['gesturestart', 'gesturechange', 'gestureend'] as const;
 
 const geomCache = new WeakMap<SketchElement, { name?: string; g: ElementGeometry }>();
 function geomOf(el: SketchElement, name: string | undefined): ElementGeometry {
@@ -181,13 +182,14 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
       const r = el.getBoundingClientRect();
       const px = sx ?? r.width / 2;
       const py = sy ?? r.height / 2;
-      const vp = vpRef.current;
+      // the store, not vpRef: a pan applied in the same frame has not been rendered yet
+      const vp = useUI.getState().viewports[viewId] ?? vpRef.current;
       const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, vp.zoom * factor));
       const wx = (px - vp.x) / vp.zoom;
       const wy = (py - vp.y) / vp.zoom;
       setViewport({ x: px - wx * zoom, y: py - wy * zoom, zoom });
     },
-    [setViewport],
+    [viewId, setViewport],
   );
 
   const reveal = useCallback(
@@ -213,6 +215,31 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     fittedRef.current = viewId;
   }, [viewId, fit]);
 
+  // An empty view follows the first content that arrives from elsewhere (a collaborator, or an
+  // AI assistant building the model through the API) until the user works with the canvas.
+  const followRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    followRef.current = geoms.size === 0 ? viewId : null;
+    // only when the view changes: later content is what is followed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewId]);
+  useEffect(() => {
+    if (followRef.current !== viewId || geoms.size === 0) return;
+    followRef.current = null;
+    fit(1);
+  }, [geoms, viewId, fit]);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const stop = () => (followRef.current = null);
+    el.addEventListener('pointerdown', stop, true);
+    el.addEventListener('wheel', stop, true);
+    return () => {
+      el.removeEventListener('pointerdown', stop, true);
+      el.removeEventListener('wheel', stop, true);
+    };
+  }, []);
+
   useEffect(() => {
     canvasCommands.current = {
       fit: () => fit(),
@@ -233,27 +260,70 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     };
   }, [fit, zoomAt, reveal, contentBounds]);
 
-  // wheel: pan, ctrl/meta + wheel: zoom (also trackpad pinch)
+  // wheel / two-finger scroll: pan; ctrl/meta + wheel and touchpad pinch: zoom.
+  // Listens on the container so a pinch over a slider or label zooms the diagram too.
+  // Events are accumulated and applied once per frame, so zooming keeps up with the fingers.
   useEffect(() => {
-    const el = svgRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) {
-        const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022));
-        zoomAt(factor, e.clientX - r.left, e.clientY - r.top);
-      } else {
-        const vp = vpRef.current;
-        const k = e.deltaMode === 1 ? 16 : 1;
-        const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
-        const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
-        setViewport({ ...vp, x: vp.x - dx * k, y: vp.y - dy * k });
+    const el = containerRef.current;
+    const svg = svgRef.current;
+    if (!el || !svg) return;
+    let frame = 0;
+    let zoomBy = 1;
+    let panX = 0;
+    let panY = 0;
+    let at = { x: 0, y: 0 };
+    let gestureScale = 0; // Safari pinch in progress (its last scale), 0 otherwise
+    const flush = () => {
+      frame = 0;
+      if (panX || panY) {
+        const vp = useUI.getState().viewports[viewId] ?? vpRef.current;
+        setViewport({ ...vp, x: vp.x - panX, y: vp.y - panY });
       }
+      if (zoomBy !== 1) {
+        const r = svg.getBoundingClientRect();
+        zoomAt(zoomBy, at.x - r.left, at.y - r.top);
+      }
+      zoomBy = 1;
+      panX = panY = 0;
+    };
+    const schedule = (x: number, y: number) => {
+      at = { x, y };
+      frame ||= requestAnimationFrame(flush);
+    };
+    const onWheel = (e: WheelEvent) => {
+      const zoom = e.ctrlKey || e.metaKey;
+      // lists inside overlays (alias picker, ...) scroll as usual
+      if (!zoom && !svg.contains(e.target as Node) && scrollsItself(e.target as Element, el)) return;
+      e.preventDefault();
+      if (zoom) {
+        if (!gestureScale) zoomBy *= wheelZoomFactor(e);
+      } else {
+        const k = e.deltaMode === 1 ? 16 : 1;
+        panX += (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k;
+        panY += (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * k;
+      }
+      schedule(e.clientX, e.clientY);
+    };
+    // Safari reports a touchpad pinch as gesture events instead of ctrl+wheel
+    const onGesture = (ev: Event) => {
+      const e = ev as Event & { scale: number; clientX: number; clientY: number };
+      e.preventDefault();
+      if (e.type === 'gestureend') {
+        gestureScale = 0;
+        return;
+      }
+      if (e.type === 'gesturechange' && gestureScale) zoomBy *= e.scale / gestureScale;
+      gestureScale = e.scale || 1;
+      schedule(e.clientX, e.clientY);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [zoomAt, setViewport]);
+    for (const type of GESTURE_EVENTS) el.addEventListener(type, onGesture);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('wheel', onWheel);
+      for (const type of GESTURE_EVENTS) el.removeEventListener(type, onGesture);
+    };
+  }, [viewId, zoomAt, setViewport]);
 
   /* ------------------------------------------------------------ presence */
 
@@ -1088,6 +1158,26 @@ function defaultCurve(a: SketchElement, b: SketchElement): Pt {
   const len = Math.hypot(dx, dy) || 1;
   const k = Math.max(10, Math.min(40, len * 0.14)) / len;
   return { x: (a.x + b.x) / 2 - dy * k, y: (a.y + b.y) / 2 + dx * k };
+}
+
+/**
+ * Zoom factor of a ctrl/meta+wheel event. Chrome and Firefox report a touchpad pinch as
+ * ctrl+wheel with deltaY = -100·ln(scale), so exp(-deltaY / 100) follows the fingers exactly;
+ * a mouse wheel notch (100–120px, or lines) zooms by a fixed step instead.
+ */
+export function wheelZoomFactor(e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>): number {
+  if (e.deltaMode !== 0) return Math.exp(-e.deltaY * 0.05);
+  if (Math.abs(e.deltaY) >= 50) return Math.exp(-e.deltaY * 0.0022);
+  return Math.exp(-e.deltaY / 100);
+}
+
+/** Whether a wheel over `target` should scroll one of its ancestors (up to `root`) instead. */
+function scrollsItself(target: Element | null, root: Element): boolean {
+  for (let n = target; n && n !== root; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return true;
+  }
+  return false;
 }
 
 function toggle(list: string[], id: string): string[] {

@@ -328,23 +328,8 @@ export function connectorGeometry(from: Shape, to: Shape, curvePt?: Pt | null): 
   return { path, start, tip, dir, mid, midTangent: curve.tangent(tm), arrow, polarityPos };
 }
 
-/**
- * Re-expresses a control point so that the connector keeps its shape when its
- * endpoints move (similarity transform of the endpoint frame).
- */
-export function transformCurvePoint(curve: Pt, oldA: Pt, oldB: Pt, newA: Pt, newB: Pt): Pt {
-  const ox = oldB.x - oldA.x;
-  const oy = oldB.y - oldA.y;
-  const len2 = ox * ox + oy * oy;
-  if (len2 < 1e-6) return { x: curve.x + newA.x - oldA.x, y: curve.y + newA.y - oldA.y };
-  const rx = curve.x - oldA.x;
-  const ry = curve.y - oldA.y;
-  const u = (rx * ox + ry * oy) / len2;
-  const v = (-rx * oy + ry * ox) / len2;
-  const nx = newB.x - newA.x;
-  const ny = newB.y - newA.y;
-  return { x: newA.x + u * nx - v * ny, y: newA.y + u * ny + v * nx };
-}
+/** Re-expresses a connector's control point when its endpoints move (shared with the editing API). */
+export { transformCurvePoint } from '@webvensim/edit/layout';
 
 /* ------------------------------------------------------------------------ */
 /* Flow pipes                                                                */
