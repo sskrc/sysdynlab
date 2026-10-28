@@ -1,7 +1,7 @@
 {
   "name": "webvensim",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Collaborative, web-based system dynamics modeling (Vensim-compatible)",
   "type": "module",
   "packageManager": "pnpm@9.4.0",

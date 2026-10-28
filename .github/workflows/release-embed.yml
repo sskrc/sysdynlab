@@ -27,21 +27,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - name: Build and pack
-        run: pnpm build:embed
-        env:
-          WEBVENSIM_VERSION: ${{ github.ref_name }}
-      # the contract an embedding page relies on, against the files that go out
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test e2e/embed.spec.ts
+      - run: scripts/release-embed.sh "$GITHUB_REF_NAME"
         env:
           PW_CHANNEL: chromium
-      - name: Upload
-        env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cd apps/web/release
-          sha256sum webvensim-embed.tar.gz | tee webvensim-embed.tar.gz.sha256
-          gh release create "$GITHUB_REF_NAME" webvensim-embed.tar.gz webvensim-embed.tar.gz.sha256 \
-            --title "WebVensim $GITHUB_REF_NAME" \
-            --notes "Embedded editor (docs/EMBEDDING.md): webvensim-embed.tar.gz, protocol $(node -p "require('../dist-embed/webvensim-embed.json').protocol")."

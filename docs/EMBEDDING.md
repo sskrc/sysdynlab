@@ -28,12 +28,14 @@ Nothing in the embedded editor talks to a server: it runs under `connect-src 'no
 ## Getting the files
 
 Every tag `v*` publishes a release with `webvensim-embed.tar.gz`
-(`.github/workflows/release-embed.yml`, after the type check, the unit tests and the embedding
-test `e2e/embed.spec.ts` pass on the files that go out). The archive holds the built files at
+(`.github/workflows/release-embed.yml` runs `scripts/release-embed.sh <tag>` after the type
+check and the unit tests; the script builds the archive, runs the embedding test
+`e2e/embed.spec.ts` on the files that go out and uploads them. Without GitHub Actions, run the
+script where the tag is checked out). The archive holds the built files at
 its top, with `webvensim-embed.json`:
 
 ```json
-{ "name": "webvensim-embed", "protocol": "wv-embed/1", "version": "v0.2.0", "commit": "…" }
+{ "name": "webvensim-embed", "protocol": "wv-embed/1", "version": "v0.2.1", "commit": "…" }
 ```
 
 Pin the tag and the archive's sha256 in your application and unpack it under a path of your
