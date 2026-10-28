@@ -26,7 +26,7 @@ export function ViewTabs() {
   const rightOpen = useUI((s) => s.rightOpen);
   const notebookId = useUI((s) => s.notebookId);
   const split = useUI((s) => s.notebookSplit);
-  const { notebooks: nbc } = useEditor();
+  const { notebooks: nbc, features } = useEditor();
   const notebooks = useNotebookDoc((s) => s.list);
   const diagramShown = !notebookId || split;
   const [editing, setEditing] = useState<string | null>(null);
@@ -156,21 +156,25 @@ export function ViewTabs() {
                 <Waypoints />
                 {t('views.add')}
               </DropdownItem>
-              <DropdownSeparator />
-              <DropdownItem
-                data-testid="new-notebook"
-                onSelect={() => {
-                  const id = nbc.createNotebook();
-                  if (id) useUI.getState().set({ notebookId: id });
-                }}
-              >
-                <NotebookText />
-                {t('notebook.new')}
-              </DropdownItem>
-              <DropdownItem onSelect={() => ipynbRef.current?.click()}>
-                <FileUp />
-                {t('notebook.importIpynb')}
-              </DropdownItem>
+              {features.notebooks && (
+                <>
+                  <DropdownSeparator />
+                  <DropdownItem
+                    data-testid="new-notebook"
+                    onSelect={() => {
+                      const id = nbc.createNotebook();
+                      if (id) useUI.getState().set({ notebookId: id });
+                    }}
+                  >
+                    <NotebookText />
+                    {t('notebook.new')}
+                  </DropdownItem>
+                  <DropdownItem onSelect={() => ipynbRef.current?.click()}>
+                    <FileUp />
+                    {t('notebook.importIpynb')}
+                  </DropdownItem>
+                </>
+              )}
             </DropdownContent>
           </DropdownMenu>
         )}

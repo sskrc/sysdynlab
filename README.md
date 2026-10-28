@@ -58,6 +58,7 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 **その他**
 - 日本語 / 英語 UI（切替可能、ユーザーごとに保存）、ライト / ダークテーマ
 - プラグイン機構（関数・インポーター・エクスポーター・結果パネル）と REST API・MCP
+- **他のアプリへの埋め込み**：サーバー無しで動くエディタ（`embed.html`）を、タグごとに Release の `webvensim-embed.tar.gz` として配布。ファイル管理などのアプリが iframe に入れ、`.mdl` を postMessage で渡して保存します（[docs/EMBEDDING.md](docs/EMBEDDING.md)）
 
 ## すぐに試す（開発環境）
 
@@ -162,9 +163,11 @@ WebVensim is a browser-based system dynamics modeling tool for teams.
   (**Google via Authentik**), editor/viewer roles, invitation links, version history.
 - **Compatibility:** Vensim `.mdl` import/export (including graphs, tables and sliders placed on the sketch and custom graphs); 125 SDXorg test models match Vensim's output within 0.1 %.
 - **i18n & extensibility:** English/Japanese UI, light/dark theme, plugin registry and REST API.
+- **Embedding:** the editor without the server (`embed.html`, released as `webvensim-embed.tar.gz` for every tag) runs in
+  a frame of another application, which sends and stores the `.mdl` file over `postMessage` ([docs/EMBEDDING.md](docs/EMBEDDING.md)).
 
 Quick start: `pnpm install && pnpm dev`, then open http://localhost:5173.
 When the browser is on another machine (VS Code port forwarding, SSH), use `pnpm dev:remote` instead: it serves the
 optimized, compressed build (a few files under 1 MB instead of ~900 modules) and rebuilds on changes (reload to see them).
 Production: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-Extending: [docs/EXTENDING.md](docs/EXTENDING.md).
+Extending: [docs/EXTENDING.md](docs/EXTENDING.md). Embedding: [docs/EMBEDDING.md](docs/EMBEDDING.md).

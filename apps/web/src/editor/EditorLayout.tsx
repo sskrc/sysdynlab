@@ -11,6 +11,7 @@ import { RightPanel } from './inspector/RightPanel';
 import { ResultsPanel } from './results/ResultsPanel';
 import { Onboarding } from './Onboarding';
 import { useNotebookDoc } from './notebook/hooks';
+import { useFeatures } from './session/hooks';
 
 const NotebookView = lazy(() => import('./notebook/NotebookView'));
 
@@ -21,6 +22,7 @@ export function EditorLayout() {
   const bottomOpen = useUI((s) => s.bottomOpen);
   const bottomHeight = useUI((s) => s.bottomHeight);
   const notebookId = useUI((s) => s.notebookId);
+  const features = useFeatures();
   const split = useUI((s) => s.notebookSplit);
   const notebookWidth = useUI((s) => s.notebookWidth);
   const notebookExists = useNotebookDoc((s) => !!notebookId && s.list.some((n) => n.id === notebookId));
@@ -46,9 +48,11 @@ export function EditorLayout() {
                 <div className="pointer-events-none absolute right-3 bottom-3 z-10">
                   <ZoomControls />
                 </div>
-                <div className="pointer-events-none absolute bottom-3 left-[72px] z-10">
-                  <Onboarding />
-                </div>
+                {features.tour && (
+                  <div className="pointer-events-none absolute bottom-3 left-[72px] z-10">
+                    <Onboarding />
+                  </div>
+                )}
               </div>
             )}
             {notebook && split && (

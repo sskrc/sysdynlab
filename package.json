@@ -1,7 +1,7 @@
 {
   "name": "webvensim",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Collaborative, web-based system dynamics modeling (Vensim-compatible)",
   "type": "module",
   "packageManager": "pnpm@9.4.0",
@@ -17,7 +17,8 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "e2e": "playwright test",
-    "test:compat": "pnpm --filter @webvensim/mdl exec vitest run test/vensim-compat.test.ts"
+    "test:compat": "pnpm --filter @webvensim/mdl exec vitest run test/vensim-compat.test.ts",
+    "build:embed": "pnpm --filter @webvensim/web build:embed && pnpm --filter @webvensim/web pack:embed"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

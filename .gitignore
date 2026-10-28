@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-embed/
 .env
 .env.local
 *.log
@@ -14,3 +15,4 @@ deploy/authentik/certs/
 *.tsbuildinfo
 fixtures-external/
 apps/web/public/python/
+apps/web/release/

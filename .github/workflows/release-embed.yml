@@ -1,0 +1,47 @@
+# A tag `v*` publishes the embedded editor (docs/EMBEDDING.md) as a release asset:
+# webvensim-embed.tar.gz, the files of `pnpm build:embed` with webvensim-embed.json
+# (protocol, version, commit) at the top. Applications that embed the editor pin the
+# release's tag and the archive's sha256; nothing of theirs reaches back to this repository
+# at run time.
+name: Release embedded editor
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build and pack
+        run: pnpm build:embed
+        env:
+          WEBVENSIM_VERSION: ${{ github.ref_name }}
+      # the contract an embedding page relies on, against the files that go out
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test e2e/embed.spec.ts
+        env:
+          PW_CHANNEL: chromium
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd apps/web/release
+          sha256sum webvensim-embed.tar.gz | tee webvensim-embed.tar.gz.sha256
+          gh release create "$GITHUB_REF_NAME" webvensim-embed.tar.gz webvensim-embed.tar.gz.sha256 \
+            --title "WebVensim $GITHUB_REF_NAME" \
+            --notes "Embedded editor (docs/EMBEDDING.md): webvensim-embed.tar.gz, protocol $(node -p "require('../dist-embed/webvensim-embed.json').protocol")."

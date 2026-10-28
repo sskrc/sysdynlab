@@ -85,7 +85,7 @@ export const NotebookCell = memo(function NotebookCell({ nbId, cell, index, coun
   const kernelStatus = useNotebookRuntime((s) => s.kernels[nbId]?.status);
   const text = useMemo(() => nb.cellSource(nbId, cell.id), [nb, nbId, cell.id]);
   const awareness = useMemo<AwarenessLike | null>(
-    () => (session.provider.awareness ? new TextCursorAwareness(session.provider.awareness as unknown as AwarenessLike) : null),
+    () => (session.awareness ? new TextCursorAwareness(session.awareness as unknown as AwarenessLike) : null),
     [session],
   );
   const editor = useRef<CellEditorHandle | null>(null);

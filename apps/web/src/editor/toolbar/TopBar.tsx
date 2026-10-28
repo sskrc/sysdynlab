@@ -66,50 +66,89 @@ type DialogName = 'share' | 'history' | 'dimensions' | 'shortcuts' | 'import' | 
 
 export function TopBar() {
   const { t } = useTranslation();
-  const { data: me } = useMe();
-  const { project } = useEditor();
+  const { project, features } = useEditor();
   const [dialog, setDialog] = useState<DialogName>(null);
   const readOnly = useSessionState((s) => s.readOnly);
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
-      <Tooltip content={t('nav.backToProjects')} side="bottom">
-        <Link to="/" className="rounded-lg p-1 hover:bg-surface-2" aria-label={t('nav.backToProjects')}>
-          <LogoMark className="size-7" />
-        </Link>
-      </Tooltip>
-      <ProjectTitle />
+      {features.server && (
+        <Tooltip content={t('nav.backToProjects')} side="bottom">
+          <Link to="/" className="rounded-lg p-1 hover:bg-surface-2" aria-label={t('nav.backToProjects')}>
+            <LogoMark className="size-7" />
+          </Link>
+        </Tooltip>
+      )}
+      {features.server ? <ProjectTitle /> : <FileTitle name={project.name} />}
       {readOnly && <Badge tone="warning">{t('editor.viewOnly')}</Badge>}
-      <ConnectionIndicator />
+      {features.server && <ConnectionIndicator />}
 
       <div className="mx-1 h-5 w-px bg-border" />
       {!readOnly && <UndoRedo />}
       <div className="mx-1 h-5 w-px bg-border" />
       <RunControls />
-      <PythonButton />
+      {features.notebooks && <PythonButton />}
 
       <div className="flex-1" />
 
       <DiagnosticsBadge />
-      <Presence />
-      <Button variant="primary" size="sm" className="h-8" onClick={() => setDialog('share')}>
-        <Share2 />
-        {t('share.button')}
-      </Button>
-      <MoreMenu onOpen={setDialog} readOnly={readOnly} projectName={project.name} />
-      <div className="flex items-center">
-        <LanguageMenu user={me} />
-        <ThemeToggle />
-      </div>
-      {me && <UserMenu user={me} />}
+      {features.server && (
+        <>
+          <Presence />
+          <Button variant="primary" size="sm" className="h-8" onClick={() => setDialog('share')}>
+            <Share2 />
+            {t('share.button')}
+          </Button>
+        </>
+      )}
+      <MoreMenu onOpen={setDialog} readOnly={readOnly} projectName={project.name} history={features.server} />
+      {features.server ? (
+        <AccountMenus appearance={features.appearanceMenus} />
+      ) : (
+        features.appearanceMenus && (
+          <div className="flex items-center">
+            <LanguageMenu />
+            <ThemeToggle />
+          </div>
+        )
+      )}
 
-      <ShareDialog open={dialog === 'share'} onOpenChange={(o) => setDialog(o ? 'share' : null)} />
-      <HistoryDialog open={dialog === 'history'} onOpenChange={(o) => setDialog(o ? 'history' : null)} />
+      {features.server && (
+        <>
+          <ShareDialog open={dialog === 'share'} onOpenChange={(o) => setDialog(o ? 'share' : null)} />
+          <HistoryDialog open={dialog === 'history'} onOpenChange={(o) => setDialog(o ? 'history' : null)} />
+        </>
+      )}
       <DimensionsDialog open={dialog === 'dimensions'} onOpenChange={(o) => setDialog(o ? 'dimensions' : null)} />
       <ShortcutsDialog open={dialog === 'shortcuts'} onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)} />
       <ImportIntoDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} />
       <FunctionsDialog open={dialog === 'functions'} onOpenChange={(o) => setDialog(o ? 'functions' : null)} />
     </header>
+  );
+}
+
+/** The signed-in user's menus (only with a server: they read the account). */
+function AccountMenus({ appearance }: { appearance: boolean }) {
+  const { data: me } = useMe();
+  return (
+    <>
+      {appearance && (
+        <div className="flex items-center">
+          <LanguageMenu user={me} />
+          <ThemeToggle />
+        </div>
+      )}
+      {me && <UserMenu user={me} />}
+    </>
+  );
+}
+
+/** The name of an embedded editor's file: the embedding page owns it, so it cannot be renamed here. */
+function FileTitle({ name }: { name: string }) {
+  return (
+    <span className="max-w-64 truncate px-2 text-sm font-semibold" title={name}>
+      {name}
+    </span>
   );
 }
 
@@ -400,7 +439,17 @@ function Presence() {
   );
 }
 
-function MoreMenu({ onOpen, readOnly, projectName }: { onOpen: (d: DialogName) => void; readOnly: boolean; projectName: string }) {
+function MoreMenu({
+  onOpen,
+  readOnly,
+  projectName,
+  history,
+}: {
+  onOpen: (d: DialogName) => void;
+  readOnly: boolean;
+  projectName: string;
+  history: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const exporters = usePlugins().flatMap((p) => p.exporters ?? []);
   const { session } = useEditor();
@@ -470,10 +519,12 @@ function MoreMenu({ onOpen, readOnly, projectName }: { onOpen: (d: DialogName) =
             <Layers />
             {t('dims.title')}
           </DropdownItem>
-          <DropdownItem onSelect={() => onOpen('history')}>
-            <History />
-            {t('history.title')}
-          </DropdownItem>
+          {history && (
+            <DropdownItem onSelect={() => onOpen('history')}>
+              <History />
+              {t('history.title')}
+            </DropdownItem>
+          )}
           <DropdownSeparator />
           <DropdownItem onSelect={() => onOpen('functions')}>
             <BookOpen />

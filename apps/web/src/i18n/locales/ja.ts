@@ -208,6 +208,12 @@ export const ja: Translation = {
     view: 'ビュー',
     comment: 'コメント',
   },
+  embed: {
+    notFramed: '他のアプリケーションに埋め込むための WebVensim のエディタです。埋め込んだページが送るファイルを開きます（WebVensim のリポジトリの docs/EMBEDDING.md を参照）。',
+    waiting: 'ファイルを待っています…',
+    loadFailed: 'ファイルを開けませんでした',
+    externalChange: 'ファイルが外で変更されたので、その変更をここに反映しました。',
+  },
   editor: {
     editedByApi_one: '{{name}} が API でモデルを変更しました（{{count}} 件の操作）',
     editedByApi_other: '{{name}} が API でモデルを変更しました（{{count}} 件の操作）',

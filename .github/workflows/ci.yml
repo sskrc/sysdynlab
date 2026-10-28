@@ -25,6 +25,7 @@ jobs:
           git clone --depth 1 https://github.com/SDXorg/test-models fixtures-external/test-models
           pnpm test:compat
       - run: pnpm --filter @webvensim/web build
+      - run: pnpm build:embed
 
   e2e:
     runs-on: ubuntu-latest

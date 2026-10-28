@@ -1,17 +1,22 @@
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import type { Model } from '@webvensim/model';
-import type { CollabSession, Peer } from './collab';
+import type { EditorSession, Peer } from './collab';
 import type { EditorActions } from './actions';
 import type { SimController } from '../sim/simStore';
 import type { NotebookController } from '../notebook/controller';
+import type { EditorFeatures } from '../features';
 import type { ProjectSummary } from '@/lib/api';
 
+/** What the editor reads of the project: an embedding page makes one up for its file. */
+export type EditorProject = Pick<ProjectSummary, 'id' | 'name' | 'role'>;
+
 export interface EditorContextValue {
-  session: CollabSession;
+  session: EditorSession;
   actions: EditorActions;
   sim: SimController;
   notebooks: NotebookController;
-  project: ProjectSummary;
+  project: EditorProject;
+  features: EditorFeatures;
 }
 
 export const EditorContext = createContext<EditorContextValue | null>(null);
@@ -24,6 +29,10 @@ export function useEditor(): EditorContextValue {
 
 export function useActions(): EditorActions {
   return useEditor().actions;
+}
+
+export function useFeatures(): EditorFeatures {
+  return useEditor().features;
 }
 
 export function shallowEqual(a: unknown, b: unknown): boolean {
@@ -62,7 +71,7 @@ export function useModel<T>(selector: (m: Model) => T, eq: (a: T, b: T) => boole
 }
 
 /** Re-renders on connection status / peer changes. */
-export function useSessionState<T>(selector: (s: CollabSession) => T): T {
+export function useSessionState<T>(selector: (s: EditorSession) => T): T {
   const { session } = useEditor();
   const cache = useRef<{ v: number; value: T } | null>(null);
   const get = () => {

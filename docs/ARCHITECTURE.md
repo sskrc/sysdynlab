@@ -329,7 +329,9 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
 
 | Path | Purpose |
 |---|---|
-| `editor/session/` | `CollabSession` (Y.Doc + Hocuspocus provider + awareness), `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo; refactorings and patches from `@webvensim/edit`), hooks |
+| `editor/session/` | `EditorSession` (Y.Doc, model snapshot, connection state, presence) with `CollabSession` (a project on the server, through Hocuspocus) and `LocalSession` (a document in the page, for the embedded editor); `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo; refactorings and patches from `@webvensim/edit`), transaction `origins`, hooks |
+| `editor/features.ts` | `EditorFeatures`: what the editor shows besides the model (server features, notebooks, language/theme menus, tour); `APP_FEATURES` / `EMBED_FEATURES` |
+| `embed/` | The editor for other applications (`embed.html`, `pnpm build:embed`): `EmbedApp` (one file at a time over `postMessage`), `EmbeddedFile` (dirty state, save, changes made elsewhere as patches), `protocol.ts` (`wv-embed/1`). See docs/EMBEDDING.md |
 | `editor/canvas/` | SVG diagram editor: geometry (arcs through a control point, orthogonal pipe routing), nodes, tools, inline editor, context menu, remote cursors |
 | `editor/inspector/` | Variable inspector (CodeMirror equation editor with completion/lint, lookup editor), model panel, SyntheSim |
 | `editor/results/` | ECharts graphs, table, causes strip, runs, sensitivity, optimization |
@@ -356,5 +358,7 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
   added next to them.
 - Web: a plugin registry (`apps/web/src/plugins`) for result panels,
   exporters/importers and translations. See `docs/EXTENDING.md`.
+- Embedding: the editor runs without the server in a frame of another application
+  (`embed.html`, protocol `wv-embed/1`, released as `webvensim-embed.tar.gz`; docs/EMBEDDING.md).
 - Server: REST API (`/edit`, `/simulate`, …), MCP server for AI assistants, Agent Skill and a
   Python client allow headless use from scripts and AI agents (`docs/EXTENDING.md` §5).

@@ -41,12 +41,11 @@ import {
   type ShapeOf,
 } from '@webvensim/edit/refactor';
 import { appendTerm, removeTerm } from '@webvensim/edit/terms';
-import type { CollabSession } from './collab';
+import type { EditorSession } from './collab';
 
-/** Transaction origin of local edits (tracked by the per-user undo manager). */
-export const LOCAL_ORIGIN = { source: 'local' };
-/** Origin of automatic fix-ups that must not be undoable (e.g. creating the first view). */
-const SYSTEM_ORIGIN = { source: 'system' };
+import { LOCAL_ORIGIN, SYSTEM_ORIGIN } from './origins';
+
+export { LOCAL_ORIGIN };
 
 export type FlowEnd = { elementId: string } | { x: number; y: number };
 
@@ -69,7 +68,7 @@ export class EditorActions {
   readonly undoManager: Y.UndoManager;
   private undoListeners = new Set<() => void>();
 
-  constructor(private readonly session: CollabSession) {
+  constructor(private readonly session: EditorSession) {
     const doc = session.doc;
     const scope: Y.Map<unknown>[] = [
       getSettingsMap(doc),

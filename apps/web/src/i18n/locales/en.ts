@@ -206,6 +206,12 @@ export const en = {
     view: 'View',
     comment: 'Comment',
   },
+  embed: {
+    notFramed: 'This is the WebVensim editor for embedding in another application. It opens the file the embedding page sends (see docs/EMBEDDING.md in the WebVensim repository).',
+    waiting: 'Waiting for the file…',
+    loadFailed: 'The file could not be opened',
+    externalChange: 'The file was changed elsewhere; the changes are shown here.',
+  },
   editor: {
     editedByApi_one: '{{name}} changed the model through the API ({{count}} operation)',
     editedByApi_other: '{{name}} changed the model through the API ({{count}} operations)',

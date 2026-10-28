@@ -52,30 +52,61 @@ const ISOLATION_HEADERS = {
   'Cross-Origin-Embedder-Policy': 'credentialless',
 };
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), precompress()],
-  resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-  },
-  // `vite preview` (pnpm dev:remote) uses the same host, allowed hosts and proxy
-  server: {
-    host: HOST,
-    port: 5173,
-    strictPort: true,
-    allowedHosts: EXTRA_HOSTS,
-    headers: ISOLATION_HEADERS,
-    proxy: {
-      '/api': { target: API_TARGET, changeOrigin: false },
-      '/collab': { target: API_TARGET.replace(/^http/, 'ws'), ws: true, changeOrigin: false },
+/** WebVensim's version for the embedded editor's `wv:ready` (the release workflow sets it from the tag). */
+function version(): string {
+  if (process.env.WEBVENSIM_VERSION) return process.env.WEBVENSIM_VERSION;
+  return (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+}
+
+/**
+ * `vite build --mode embed` builds only the editor for other applications (embed.html, see
+ * docs/EMBEDDING.md) into dist-embed/, with relative paths so that it can be served under any
+ * path. The simulation worker is `assets/sim-worker-<hash>.js` in both builds: it compiles
+ * equations with `new Function`, so a Content-Security-Policy has to allow 'unsafe-eval' for
+ * that file (and only for it).
+ */
+export default defineConfig(({ mode }) => {
+  const embed = mode === 'embed';
+  return {
+    plugins: [react(), tailwindcss(), ...(embed ? [] : [precompress()])],
+    base: embed ? './' : '/',
+    define: { __WEBVENSIM_VERSION__: JSON.stringify(version()) },
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-  },
-  preview: {
-    headers: ISOLATION_HEADERS,
-  },
-  worker: {
-    format: 'es',
-  },
-  build: {
-    chunkSizeWarningLimit: 2000,
-  },
+    // `vite preview` (pnpm dev:remote) uses the same host, allowed hosts and proxy
+    server: {
+      host: HOST,
+      port: 5173,
+      strictPort: true,
+      allowedHosts: EXTRA_HOSTS,
+      headers: ISOLATION_HEADERS,
+      proxy: {
+        '/api': { target: API_TARGET, changeOrigin: false },
+        '/collab': { target: API_TARGET.replace(/^http/, 'ws'), ws: true, changeOrigin: false },
+      },
+    },
+    preview: {
+      headers: ISOLATION_HEADERS,
+    },
+    worker: {
+      format: 'es' as const,
+      rollupOptions: {
+        output: {
+          entryFileNames: (chunk: { facadeModuleId: string | null }) =>
+            chunk.facadeModuleId?.replace(/\\/g, '/').endsWith('/editor/sim/worker.ts') ? 'assets/sim-worker-[hash].js' : 'assets/[name]-[hash].js',
+        },
+      },
+    },
+    build: {
+      chunkSizeWarningLimit: 2000,
+      ...(embed
+        ? {
+            outDir: 'dist-embed',
+            emptyOutDir: true,
+            rollupOptions: { input: fileURLToPath(new URL('./embed.html', import.meta.url)) },
+          }
+        : {}),
+    },
+  };
 });

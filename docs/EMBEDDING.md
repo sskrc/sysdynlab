@@ -1,0 +1,148 @@
+# Embedding the editor in another application / 他のアプリへの埋め込み
+
+WebVensim's editor can run inside another web application — a file manager, a document
+system — without the WebVensim server. The application owns the file: it sends the `.mdl`
+bytes to the editor, and stores what the editor gives back when the user saves. Accounts,
+permissions, storage and collaboration stay the application's.
+
+日本語の要約は末尾にあります。
+
+## What it is
+
+`embed.html` (built by `pnpm build:embed`) is the editor with a document that lives in the
+page (`LocalSession`, see `apps/web/src/editor/session/collab.ts`) instead of a project on the
+server. It has the diagram editor, equations, simulation, SyntheSim, graphs and tables,
+analysis, sensitivity, optimization, import and export. It has none of what needs the server
+or is not part of a `.mdl` file:
+
+| Not in the embedded editor | Why |
+|---|---|
+| projects, sharing, members, version history, presence | the server's; the application has its own |
+| Python notebooks | they live in the project document, not in a `.mdl` file |
+| language and theme menus, the first-time tour | the application sets the look (`lang`, `theme`) |
+
+The differences are the feature flags of `EMBED_FEATURES` (`apps/web/src/editor/features.ts`).
+
+Nothing in the embedded editor talks to a server: it runs under `connect-src 'none'`.
+
+## Getting the files
+
+Every tag `v*` publishes a release with `webvensim-embed.tar.gz`
+(`.github/workflows/release-embed.yml`, after the type check, the unit tests and the embedding
+test `e2e/embed.spec.ts` pass on the files that go out). The archive holds the built files at
+its top, with `webvensim-embed.json`:
+
+```json
+{ "name": "webvensim-embed", "protocol": "wv-embed/1", "version": "v0.2.0", "commit": "…" }
+```
+
+Pin the tag and the archive's sha256 in your application and unpack it under a path of your
+own (e.g. `/libs/webvensim/`): the files use relative paths. To build it yourself:
+`pnpm install && pnpm build:embed` (writes `apps/web/release/webvensim-embed.tar.gz`; the same
+sources give the same archive).
+
+### Updating
+
+As long as `protocol` stays the same, a new release is a drop-in replacement: change the
+pinned tag and sha256, and nothing else. A change an embedding page would have to follow
+gets a new protocol name (`wv-embed/2`); adding an optional field or a message a page may
+ignore does not.
+
+## Serving
+
+| Path | Content-Security-Policy |
+|---|---|
+| `…/assets/sim-worker-*.js` | `script-src 'self' 'unsafe-eval'; connect-src 'none'; object-src 'none'; base-uri 'self'` |
+| everything else | `default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'` |
+
+The simulation compiles a model's equations into JavaScript with `new Function`, in a worker
+(`assets/sim-worker-<hash>.js`, the only file that needs `'unsafe-eval'`; a worker runs under
+its own script's policy). `style-src 'unsafe-inline'` is for the style attributes of the
+diagram and the menus. No cross-origin isolation headers are needed (they are for the
+notebooks' interrupt).
+
+`embed.html?theme=dark&lang=ja` gives the first paint the page's look.
+
+## Protocol `wv-embed/1`
+
+`postMessage` between the page and the frame (`apps/web/src/embed/protocol.ts` has the types).
+The editor only takes messages from its parent window, and after the first `wv:load` only
+from that message's origin; it answers to that origin. Files are bytes (`ArrayBuffer`): a
+`.mdl` file may be Shift_JIS. The editor writes UTF-8 with Vensim's `{UTF-8}` mark.
+
+page → editor:
+
+| Message | |
+|---|---|
+| `wv:load { data, name, readOnly?, lang?, theme? }` | open a file (again: replace it, unsaved changes are dropped) |
+| `wv:config { lang?, theme? }` | change the look |
+| `wv:save { requestId }` | ask for the file as it is now |
+| `wv:saved { requestId }` | the page stored that `wv:save-data`: it is the file now |
+| `wv:external-change { data }` | the file was changed elsewhere |
+
+editor → page:
+
+| Message | |
+|---|---|
+| `wv:ready { protocol, version }` | listening (sent once, to any origin; it holds nothing) |
+| `wv:loaded { warnings }` / `wv:load-error { message }` | the result of `wv:load` (warnings: what the editor does not support, e.g. macros) |
+| `wv:changed { dirty }` | whether the document differs from the file, when that changes |
+| `wv:save-data { requestId, data }` / `wv:save-error { requestId, message }` | the answer to `wv:save` |
+| `wv:save-shortcut` | Ctrl+S / Cmd+S was pressed in the editor |
+| `wv:external-applied { changed }` | a `wv:external-change` was applied |
+
+A change made elsewhere is applied as a patch: the entities of the new file are matched to the
+open ones by what the file says about them (variables by name, diagram elements by view,
+type and variable, arrows by their ends; `alignIds` in `packages/edit/src/align.ts`), and only
+what differs is written. The user's unsaved changes to other things stay, and so do the
+selection, the view and the undo history. Sending the bytes the editor saved itself changes
+nothing. Edits made while the page stores a save stay unsaved (`wv:changed` stays `true`).
+
+```js
+const frame = document.querySelector('iframe'); // src="/libs/webvensim/embed.html"
+const editor = frame.contentWindow;
+let pending = new Map();
+
+addEventListener('message', async (e) => {
+  if (e.source !== editor) return;
+  const m = e.data;
+  if (m.type === 'wv:ready') {
+    if (m.protocol !== 'wv-embed/1') return showError('unsupported editor');
+    const data = await (await fetch(fileUrl)).arrayBuffer();
+    editor.postMessage({ type: 'wv:load', data, name: 'model.mdl', theme: 'dark', lang: 'ja' }, location.origin, [data]);
+  }
+  if (m.type === 'wv:changed') setUnsaved(m.dirty);
+  if (m.type === 'wv:save-shortcut') save();
+  if (m.type === 'wv:save-data') pending.get(m.requestId)?.(m.data);
+});
+
+async function save() {
+  const requestId = crypto.randomUUID();
+  const data = await new Promise((resolve) => {
+    pending.set(requestId, resolve);
+    editor.postMessage({ type: 'wv:save', requestId }, location.origin);
+  });
+  pending.delete(requestId);
+  await fetch(fileUrl, { method: 'PUT', body: data });
+  editor.postMessage({ type: 'wv:saved', requestId }, location.origin);
+}
+```
+
+## Tests
+
+`e2e/embed.spec.ts` serves the built files with the policies above, frames them from a page
+that speaks the protocol and checks loading, simulation in the worker, editing, saving,
+changes made elsewhere, Ctrl+S, read-only, theme and language — and that the console has no
+error (a policy violation would show there). `apps/web/test/embeddedFile.test.ts` and
+`packages/edit/test/align.test.ts` cover the dirty state and the patches.
+
+---
+
+> 日本語: エディタは WebVensim のサーバー無しで、他の Web アプリ（ファイル管理など）の iframe の中で動きます
+> （`embed.html`、`pnpm build:embed`）。ファイルはそのアプリのもので、アプリが `.mdl` のバイト列を `wv:load` で渡し、
+> 保存のときは `wv:save` で受け取って自分で保存します。アカウント・共有・履歴・ノートブック・言語とテーマのメニューは
+> 出しません。タグ `v*` を打つと Release に `webvensim-embed.tar.gz`（直下に `webvensim-embed.json`）が上がるので、
+> 使う側はタグと sha256 を固定して取り込みます。`protocol`（今は `wv-embed/1`）が同じ間は差し替えるだけで済みます。
+> 外で変わったファイルは `wv:external-change` で渡すと、名前などで要素を対応づけて差分だけを当てます
+> （未保存の他の変更・選択・取り消しの履歴は残ります）。CSP はシミュレーションの Worker
+> （`assets/sim-worker-*.js`）だけに `'unsafe-eval'` が要り、通信は一切しません（`connect-src 'none'`）。

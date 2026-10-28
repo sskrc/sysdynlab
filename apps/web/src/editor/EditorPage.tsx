@@ -11,8 +11,16 @@ import i18n from '@/i18n';
 import { ApiError, api, type ProjectSummary, type User } from '@/lib/api';
 import { EditorActions } from './session/actions';
 import { canvasCommands } from './canvas/commands';
-import { CollabSession } from './session/collab';
-import { EditorContext, type EditorContextValue, useEditor as useEditorCtx, useModel, useSessionState } from './session/hooks';
+import { CollabSession, type EditorSession } from './session/collab';
+import {
+  EditorContext,
+  type EditorContextValue,
+  type EditorProject,
+  useEditor as useEditorCtx,
+  useModel,
+  useSessionState,
+} from './session/hooks';
+import { APP_FEATURES, type EditorFeatures } from './features';
 import { SimController } from './sim/simStore';
 import { NotebookController } from './notebook/controller';
 import { loadUIPrefs, startPersistingUIPrefs, useUI } from './state/uiStore';
@@ -55,26 +63,9 @@ function CenteredSpinner({ label }: { label?: string }) {
 }
 
 function EditorSessionHost({ project, user }: { project: ProjectSummary; user: User }) {
-  const [ctx, setCtx] = useState<EditorContextValue | null>(null);
   const qc = useQueryClient();
-  const projectName = useRef(project.name);
-  projectName.current = project.name;
-
-  useEffect(() => {
-    loadUIPrefs();
-    const stopPrefs = startPersistingUIPrefs();
-    useUI.setState({ selection: [], viewId: null, viewports: {}, renaming: null, highlight: null, graphVars: [], tool: 'select', aliasPicker: null, notebookId: null });
-    const session = new CollabSession(project.id, user, project.role);
-    const actions = new EditorActions(session);
-    const sim = new SimController(session.store, { doc: session.doc, canWrite: () => !session.readOnly });
-    const notebooks = new NotebookController(session, actions, sim, () => projectName.current, (n) => {
-      if (n.kind === 'runAdded') {
-        toast.success(i18n.t('notebook.runAdded', { name: n.name }), {
-          action: { label: i18n.t('notebook.showGraph'), onClick: () => useUI.getState().set({ bottomOpen: true, bottomTab: 'graph' }) },
-        });
-      } else toast.error(n.message);
-    });
-    const stopNotices = session.onNotice((n) => {
+  const onSession = ({ session, notebooks }: EditorContextValue) =>
+    session.onNotice((n) => {
       if (n.type === 'notebook-run') {
         void notebooks.runRequested(n.requestId, (nb) =>
           toast(i18n.t('notebook.assistantRuns', { count: nb.cells, name: nb.name }), {
@@ -95,18 +86,68 @@ function EditorSessionHost({ project, user }: { project: ProjectSummary; user: U
       void qc.invalidateQueries({ queryKey: ['project', project.id] });
       void qc.invalidateQueries({ queryKey: ['members', project.id] });
     });
-    setCtx({ session, actions, sim, notebooks, project });
+  return (
+    <EditorShell
+      // the session lives as long as the project id and the user
+      key={user.id}
+      project={project}
+      features={APP_FEATURES}
+      createSession={() => new CollabSession(project.id, user, project.role)}
+      onSession={onSession}
+    />
+  );
+}
+
+export interface EditorShellProps {
+  project: EditorProject;
+  features: EditorFeatures;
+  /**
+   * Makes the session when the shell mounts; the shell destroys it when it unmounts. Give the
+   * shell a new `key` for a new session (another project, another file).
+   */
+  createSession: () => EditorSession;
+  /** Connects the page to the new session (notices, an embedding page's messages). Returns the undo. */
+  onSession?: (ctx: EditorContextValue) => () => void;
+}
+
+/**
+ * The editor around one session: the controllers, the context and the layout. Shared by the
+ * WebVensim app (a project on the server) and the embedded editor (a file of another application).
+ */
+export function EditorShell({ project, features, createSession, onSession }: EditorShellProps) {
+  const [ctx, setCtx] = useState<EditorContextValue | null>(null);
+  const projectName = useRef(project.name);
+  projectName.current = project.name;
+  const start = useRef({ project, features, createSession, onSession });
+  start.current = { project, features, createSession, onSession };
+
+  useEffect(() => {
+    const { createSession, onSession } = start.current;
+    loadUIPrefs();
+    const stopPrefs = startPersistingUIPrefs();
+    useUI.setState({ selection: [], viewId: null, viewports: {}, renaming: null, highlight: null, graphVars: [], tool: 'select', aliasPicker: null, notebookId: null });
+    const session = createSession();
+    const actions = new EditorActions(session);
+    const sim = new SimController(session.store, { doc: session.doc, canWrite: () => !session.readOnly });
+    const notebooks = new NotebookController(session, actions, sim, () => projectName.current, (n) => {
+      if (n.kind === 'runAdded') {
+        toast.success(i18n.t('notebook.runAdded', { name: n.name }), {
+          action: { label: i18n.t('notebook.showGraph'), onClick: () => useUI.getState().set({ bottomOpen: true, bottomTab: 'graph' }) },
+        });
+      } else toast.error(n.message);
+    });
+    const value: EditorContextValue = { session, actions, sim, notebooks, project: start.current.project, features: start.current.features };
+    const stopSession = onSession?.(value) ?? (() => {});
+    setCtx(value);
     return () => {
-      stopNotices();
+      stopSession();
       stopPrefs();
       notebooks.destroy();
       sim.destroy();
       session.destroy();
       setCtx(null);
     };
-    // the session lives as long as the project id
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.id, user.id]);
+  }, []);
 
   // a touchpad pinch zooms the diagram (see DiagramCanvas), never the whole editor
   useEffect(() => {
@@ -124,7 +165,7 @@ function EditorSessionHost({ project, user }: { project: ProjectSummary; user: U
     };
   }, []);
 
-  const value = useMemo(() => (ctx ? { ...ctx, project } : null), [ctx, project]);
+  const value = useMemo(() => (ctx ? { ...ctx, project, features } : null), [ctx, project, features]);
   if (!value) return <CenteredSpinner />;
   return (
     <EditorContext.Provider value={value}>

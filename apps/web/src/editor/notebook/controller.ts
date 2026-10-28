@@ -24,7 +24,7 @@ import { isModelPatch } from '@webvensim/edit/patch';
 import { numericLiteral, parseExpression } from '@webvensim/engine';
 import i18n, { currentLanguage } from '@/i18n';
 import { api, type NotebookRunResult } from '@/lib/api';
-import type { CollabSession } from '../session/collab';
+import type { EditorSession } from '../session/collab';
 import type { EditorActions } from '../session/actions';
 import { useSim, type Run, type SimController } from '../sim/simStore';
 import { NotebookDocStore, type CellMeta } from './docStore';
@@ -126,7 +126,7 @@ export class NotebookController {
   private destroyed = false;
 
   constructor(
-    private readonly session: CollabSession,
+    private readonly session: EditorSession,
     private readonly actions: EditorActions,
     private readonly sim: SimController,
     private readonly projectName: () => string,

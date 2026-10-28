@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json",
-    "vendor:python": "node scripts/vendor-python.mjs"
+    "vendor:python": "node scripts/vendor-python.mjs",
+    "build:embed": "vite build --mode embed",
+    "pack:embed": "node scripts/pack-embed.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

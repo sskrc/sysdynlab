@@ -10,7 +10,8 @@
     "./patch": "./src/patch.ts",
     "./refactor": "./src/refactor.ts",
     "./terms": "./src/terms.ts",
-    "./layout": "./src/layout.ts"
+    "./layout": "./src/layout.ts",
+    "./align": "./src/align.ts"
   },
   "scripts": {
     "test": "vitest run",
