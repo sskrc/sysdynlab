@@ -241,6 +241,7 @@ export const en = {
     collaborators_other: '{{count}} collaborators online',
   },
   tools: {
+    title: 'Tools',
     select: 'Select',
     hand: 'Pan',
     stock: 'Stock (level)',
@@ -256,6 +257,12 @@ export const en = {
     emptyTitle: 'Start building your model',
     emptyHint: 'Pick Stock (S), Flow (F) or Variable (A) on the left and click on the canvas. Connect variables with arrows (C). Double-click empty space to add a variable.',
     hintConnector: 'Drag from a variable to another (or click both)',
+    hintConnectorTouch: 'Drag from a variable to another (or tap both)',
+    emptyHintTouch: 'Pick Stock, Flow or Variable in the tools below and tap the canvas. Connect variables with arrows. Pinch to zoom; drag empty space to move around.',
+    display: 'Display options',
+    selection: 'Selection',
+    selEdit: 'Edit',
+    selGraph: 'Graph',
     hintFlow: 'Drag from a stock or empty space to a stock or empty space',
     cannotConnect: 'These elements cannot be connected.',
     aliasSearch: 'Choose a variable…',
@@ -316,6 +323,9 @@ export const en = {
   panels: {
     results: 'Results panel',
     inspector: 'Side panel',
+    sheetResults: 'Results',
+    sheetDetails: 'Details',
+    close: 'Close the panel',
     inspect: 'Inspect',
     model: 'Model',
     analysis: 'Analysis',
@@ -326,6 +336,7 @@ export const en = {
     runHint: 'Simulate the model (last run: {{ms}} ms)',
     cannotRun: 'Fix the model errors to run a simulation',
     autoRun: 'Re-run automatically on every change',
+    settings: 'Simulation settings',
     synthesimHint: 'SyntheSim: sliders appear right next to the constants in the diagram — move them and see the results instantly',
   },
   diag: {
@@ -658,14 +669,17 @@ export const en = {
     stocks: {
       title: '1. Stocks and flows',
       body: 'Stocks (S) accumulate things like people or money. Draw flows (F) by dragging from a stock or from empty space to another stock or empty space — the stock equations are updated for you.',
+      bodyTouch: 'Stocks accumulate things like people or money. Pick Flow in the tools below and drag from a stock or from empty space to another stock or empty space — the stock equations are updated for you.',
     },
     variables: {
       title: '2. Variables and arrows',
       body: 'Add auxiliary variables and constants (A), then connect causes to effects with arrows (C). Double-click anything to rename it.',
+      bodyTouch: 'Add auxiliary variables and constants, then connect causes to effects with arrows. Double-tap anything to rename it; hold a finger on it for more.',
     },
     equations: {
       title: '3. Equations',
       body: 'Select a variable to write its equation in the panel on the right. Names and functions are completed as you type; errors are shown immediately.',
+      bodyTouch: 'Select a variable and tap Edit to write its equation. Names and functions are completed as you type; errors are shown immediately.',
     },
     simulate: {
       title: '4. Simulate',

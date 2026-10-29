@@ -1,6 +1,7 @@
 import * as D from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { COARSE_QUERY, mediaMatches } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
 export const DialogRoot = D.Root;
@@ -33,12 +34,18 @@ export function Dialog({
         <D.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-[fadeIn_120ms_ease-out]" />
         <D.Content
           className={cn(
-            'fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col',
+            'fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col',
             'rounded-2xl border border-border bg-surface shadow-pop outline-none',
             width,
             className,
           )}
           onOpenAutoFocus={(e) => {
+            // on a touch screen a focused text field brings up the keyboard over half of the dialog
+            if (mediaMatches(COARSE_QUERY)) {
+              e.preventDefault();
+              (e.currentTarget as HTMLElement | null)?.focus();
+              return;
+            }
             const el = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-autofocus]');
             if (el) {
               e.preventDefault();
@@ -46,7 +53,7 @@ export function Dialog({
             }
           }}
         >
-          <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
+          <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6">
             <div className="min-w-0">
               <D.Title className="text-base font-semibold text-fg">{title}</D.Title>
               {description ? (
@@ -59,9 +66,9 @@ export function Dialog({
               <X className="size-4" />
             </D.Close>
           </div>
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-auto px-6 pb-5">{children}</div>
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-auto px-5 pb-5 sm:px-6">{children}</div>
           {footer && (
-            <div className="flex items-center justify-end gap-2 rounded-b-2xl border-t border-border bg-surface-2/60 px-6 py-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-2xl border-t border-border bg-surface-2/60 px-5 py-3 sm:px-6">
               {footer}
             </div>
           )}

@@ -13,14 +13,18 @@ import {
   DropdownLabel,
   DropdownMenu,
   DropdownSeparator,
+  DropdownSub,
+  DropdownSubContent,
+  DropdownSubTrigger,
   DropdownTrigger,
 } from './ui/dropdown';
 import { Tooltip } from './ui/tooltip';
 
-export function LanguageMenu({ user }: { user?: User | null }) {
-  const { t, i18n } = useTranslation();
+/** Switches the language, and remembers it in the account of a signed-in user. */
+function useChangeLanguage(user?: User | null) {
+  const { i18n } = useTranslation();
   const qc = useQueryClient();
-  const change = async (code: string) => {
+  return async (code: string) => {
     await i18n.changeLanguage(code);
     if (user) {
       try {
@@ -31,6 +35,11 @@ export function LanguageMenu({ user }: { user?: User | null }) {
       }
     }
   };
+}
+
+export function LanguageMenu({ user }: { user?: User | null }) {
+  const { t, i18n } = useTranslation();
+  const change = useChangeLanguage(user);
   return (
     <DropdownMenu>
       <Tooltip content={t('common.language')} side="bottom">
@@ -49,6 +58,35 @@ export function LanguageMenu({ user }: { user?: User | null }) {
         ))}
       </DropdownContent>
     </DropdownMenu>
+  );
+}
+
+/** The language and theme as items of another menu (where there is no room for their own buttons). */
+export function AppearanceMenuItems({ user }: { user?: User | null }) {
+  const { t, i18n } = useTranslation();
+  const change = useChangeLanguage(user);
+  const [theme, setTheme] = useTheme();
+  return (
+    <>
+      <DropdownSub>
+        <DropdownSubTrigger>
+          <Languages />
+          {t('common.language')}
+        </DropdownSubTrigger>
+        <DropdownSubContent className="min-w-[160px]">
+          {LANGUAGES.map((l) => (
+            <DropdownItem key={l.code} onSelect={() => void change(l.code)}>
+              <span className="w-4">{i18n.resolvedLanguage === l.code && <Check />}</span>
+              {l.label}
+            </DropdownItem>
+          ))}
+        </DropdownSubContent>
+      </DropdownSub>
+      <DropdownItem onSelect={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+        {theme === 'dark' ? <Sun /> : <Moon />}
+        {theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
+      </DropdownItem>
+    </>
   );
 }
 

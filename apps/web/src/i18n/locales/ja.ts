@@ -243,6 +243,7 @@ export const ja: Translation = {
     collaborators_other: '{{count}} 人がオンライン',
   },
   tools: {
+    title: 'ツール',
     select: '選択',
     hand: '移動（パン）',
     stock: 'ストック（レベル）',
@@ -258,6 +259,12 @@ export const ja: Translation = {
     emptyTitle: 'モデルを作り始めましょう',
     emptyHint: '左のツールからストック (S)、フロー (F)、変数 (A) を選び、キャンバスをクリックします。変数同士は矢印 (C) でつなぎます。空白をダブルクリックしても変数を追加できます。',
     hintConnector: '変数から別の変数へドラッグ（または順にクリック）',
+    hintConnectorTouch: '変数から別の変数へドラッグ（または順にタップ）',
+    emptyHintTouch: '下のツールからストック・フロー・変数を選び、キャンバスをタップします。変数同士は矢印でつなぎます。2本指でつまむと拡大縮小、空白をドラッグすると移動できます。',
+    display: '表示オプション',
+    selection: '選択中の要素',
+    selEdit: '編集',
+    selGraph: 'グラフ',
     hintFlow: 'ストックまたは空白から、ストックまたは空白へドラッグ',
     cannotConnect: 'これらの要素はつなげられません。',
     aliasSearch: '変数を選択…',
@@ -318,6 +325,9 @@ export const ja: Translation = {
   panels: {
     results: '結果パネル',
     inspector: 'サイドパネル',
+    sheetResults: '結果',
+    sheetDetails: '詳細',
+    close: 'パネルを閉じる',
     inspect: 'プロパティ',
     model: 'モデル',
     analysis: '分析',
@@ -328,6 +338,7 @@ export const ja: Translation = {
     runHint: 'モデルをシミュレーション（前回: {{ms}} ms）',
     cannotRun: 'モデルのエラーを直すと実行できます',
     autoRun: '変更のたびに自動で再実行',
+    settings: 'シミュレーション設定',
     synthesimHint: 'SyntheSim: 図の中の各定数のすぐ横にスライダーが表示され、動かすと結果が即座に変わります',
   },
   diag: {
@@ -723,14 +734,17 @@ export const ja: Translation = {
     stocks: {
       title: '1. ストックとフロー',
       body: 'ストック (S) は人数やお金など「たまる量」です。フロー (F) はストックまたは空白からストックまたは空白へドラッグして描きます。ストックの式は自動で更新されます。',
+      bodyTouch: 'ストックは人数やお金など「たまる量」です。下のツールでフローを選び、ストックまたは空白からストックまたは空白へドラッグして描きます。ストックの式は自動で更新されます。',
     },
     variables: {
       title: '2. 変数と矢印',
       body: '補助変数や定数 (A) を置き、原因から結果へ矢印 (C) でつなぎます。ダブルクリックで名前を変えられます。',
+      bodyTouch: '補助変数や定数を置き、原因から結果へ矢印でつなぎます。ダブルタップで名前を変えられ、長押しするとほかの操作が出ます。',
     },
     equations: {
       title: '3. 式を書く',
       body: '変数を選ぶと右のパネルで式を書けます。変数名や関数は入力中に補完され、誤りはすぐに表示されます。',
+      bodyTouch: '変数を選んで「編集」をタップすると式を書けます。変数名や関数は入力中に補完され、誤りはすぐに表示されます。',
     },
     simulate: {
       title: '4. シミュレーション',

@@ -7,9 +7,10 @@ import { useSessionState } from '../session/hooks';
 import { useUI, type Tool } from '../state/uiStore';
 import { AliasIcon, AuxIcon, ConnectorIcon, FlowIcon, LoopIcon, StockIcon } from './icons';
 
-const TOOLS: { tool: Tool; icon: ComponentType<SVGProps<SVGSVGElement>>; key: string; edit?: boolean }[] = [
+const TOOLS: { tool: Tool; icon: ComponentType<SVGProps<SVGSVGElement>>; key: string; edit?: boolean; mouse?: boolean }[] = [
   { tool: 'select', icon: MousePointer2 as never, key: 'V' },
-  { tool: 'hand', icon: Hand as never, key: 'H' },
+  // a finger drags the diagram with the select tool already
+  { tool: 'hand', icon: Hand as never, key: 'H', mouse: true },
   { tool: 'stock', icon: StockIcon, key: 'S', edit: true },
   { tool: 'flow', icon: FlowIcon, key: 'F', edit: true },
   { tool: 'aux', icon: AuxIcon, key: 'A', edit: true },
@@ -20,16 +21,24 @@ const TOOLS: { tool: Tool; icon: ComponentType<SVGProps<SVGSVGElement>>; key: st
   { tool: 'graph', icon: ChartLine as never, key: 'P', edit: true },
 ];
 
-export function ToolPalette() {
+/** The diagram's tools: a column on the left, or a row along the bottom of a phone's screen (scrolls when it does not fit). */
+export function ToolPalette({ horizontal }: { horizontal?: boolean }) {
   const { t } = useTranslation();
   const tool = useUI((s) => s.tool);
   const locked = useUI((s) => s.toolLocked);
   const readOnly = useSessionState((s) => s.readOnly);
   return (
-    <div className="pointer-events-auto flex flex-col gap-0.5 rounded-2xl border border-border bg-surface/95 p-1 shadow-pop backdrop-blur">
-      {TOOLS.filter((x) => !readOnly || !x.edit).map(({ tool: tl, icon: Icon, key, edit }, i, arr) => (
-        <div key={tl}>
-          {edit && i > 0 && !arr[i - 1].edit && <div className="mx-1.5 my-1 h-px bg-border" />}
+    <div
+      className={cn(
+        'pointer-events-auto flex gap-0.5 rounded-2xl border border-border bg-surface/95 p-1 shadow-pop backdrop-blur',
+        horizontal ? 'scrollbar-none max-w-full overflow-x-auto' : 'flex-col',
+      )}
+      role="toolbar"
+      aria-label={t('tools.title')}
+    >
+      {TOOLS.filter((x) => (!readOnly || !x.edit) && !(horizontal && x.mouse)).map(({ tool: tl, icon: Icon, key, edit }, i, arr) => (
+        <div key={tl} className={cn(horizontal && 'flex shrink-0 items-center')}>
+          {edit && i > 0 && !arr[i - 1].edit && <div className={horizontal ? 'mx-1 h-6 w-px bg-border' : 'mx-1.5 my-1 h-px bg-border'} />}
           <Tooltip content={t(`tools.${tl}`)} side="right" shortcut={key}>
             <button
               type="button"

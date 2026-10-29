@@ -9,7 +9,7 @@ export const DropdownSub = DM.Sub;
 export const DropdownRadioGroup = DM.RadioGroup;
 
 const contentCls =
-  'z-50 min-w-[200px] rounded-xl border border-border bg-surface p-1 text-sm text-fg shadow-pop outline-none';
+  'z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] max-w-[calc(100vw-16px)] min-w-[200px] overflow-y-auto rounded-xl border border-border bg-surface p-1 text-sm text-fg shadow-pop outline-none';
 
 export function DropdownContent({ className, sideOffset = 6, ...props }: ComponentProps<typeof DM.Content>) {
   return (
@@ -20,7 +20,7 @@ export function DropdownContent({ className, sideOffset = 6, ...props }: Compone
 }
 
 const itemCls =
-  'relative flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-2 [&_svg]:size-4 [&_svg]:text-fg-muted';
+  'relative flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 outline-none select-none pointer-coarse:py-2.5 data-[disabled]:opacity-50 data-[highlighted]:bg-surface-2 [&_svg]:size-4 [&_svg]:text-fg-muted';
 
 export function DropdownItem({
   className,
@@ -32,7 +32,7 @@ export function DropdownItem({
   return (
     <DM.Item className={cn(itemCls, danger && 'text-danger [&_svg]:text-danger', className)} {...props}>
       {children}
-      {shortcut && <span className="ml-auto pl-4 text-xs text-fg-subtle">{shortcut}</span>}
+      {shortcut && <span className="ml-auto pl-4 text-xs text-fg-subtle pointer-coarse:hidden">{shortcut}</span>}
     </DM.Item>
   );
 }

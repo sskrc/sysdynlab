@@ -21,7 +21,7 @@ import {
   Variable as VariableIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CommentElement, Polarity } from '@webvensim/model';
 import { cn } from '@/lib/utils';
@@ -50,6 +50,21 @@ export function CanvasContextMenu({
   const { t } = useTranslation();
   const { actions, session } = useEditor();
   const ref = useRef<HTMLDivElement>(null);
+  // The finger that held still to open the menu is lifted over it: that is not a choice.
+  // Items work after a press that starts in the menu (or from the keyboard).
+  const armed = useRef(false);
+  const [pos, setPos] = useState({ left: x, top: y });
+  // stays inside the canvas (a phone's screen is small)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const m = 8;
+    setPos({
+      left: Math.max(m, Math.min(x, box.clientWidth - el.offsetWidth - m)),
+      top: Math.max(m, Math.min(y, box.clientHeight - el.offsetHeight - m)),
+    });
+  }, [x, y]);
   const element = useModel((m) => (target.kind === 'element' ? m.elements[target.id] : undefined));
   const connector = useModel((m) => (target.kind === 'connector' ? m.connectors[target.id] : undefined));
   const variable = useModel((m) => (element && 'varId' in element ? m.variables[element.varId] : undefined));
@@ -69,7 +84,8 @@ export function CanvasContextMenu({
   }, [onClose]);
 
   const ui = useUI.getState();
-  const run = (fn: () => void) => () => {
+  const run = (fn: () => void) => (e: React.MouseEvent) => {
+    if (!armed.current && e.detail > 0) return;
     fn();
     onClose();
   };
@@ -192,9 +208,11 @@ export function CanvasContextMenu({
   return (
     <div
       ref={ref}
-      className="absolute z-40 min-w-[210px] rounded-xl border border-border bg-surface p-1 text-sm shadow-pop"
-      style={{ left: x, top: y, animation: 'popIn 90ms ease-out' }}
+      className="scrollbar-thin absolute z-40 max-h-[calc(100%-16px)] min-w-[210px] overflow-y-auto rounded-xl border border-border bg-surface p-1 text-sm shadow-pop"
+      style={{ ...pos, animation: 'popIn 90ms ease-out' }}
       onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={() => (armed.current = true)}
+      role="menu"
     >
       {items}
     </div>
@@ -211,7 +229,7 @@ function MenuItem({
 }: {
   icon: LucideIcon;
   label: string;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent) => void;
   danger?: boolean;
   shortcut?: string;
   active?: boolean;
@@ -219,16 +237,17 @@ function MenuItem({
   return (
     <button
       type="button"
+      role="menuitem"
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2',
+        'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 pointer-coarse:py-2.5',
         danger && 'text-danger',
         active && 'bg-primary-soft text-primary hover:bg-primary-soft',
       )}
     >
       <Icon className={cn('size-4', danger ? 'text-danger' : active ? 'text-primary' : 'text-fg-muted')} />
       <span className="flex-1">{label}</span>
-      {shortcut && <span className="text-[11px] text-fg-subtle">{shortcut}</span>}
+      {shortcut && <span className="text-[11px] text-fg-subtle pointer-coarse:hidden">{shortcut}</span>}
     </button>
   );
 }

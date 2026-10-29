@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import type { Connector, FlowElement, GraphElement, SketchElement, Variable } from '@webvensim/model';
+import { useCoarsePointer, useCompact } from '@/lib/media';
+import { cn } from '@/lib/utils';
 import { useEditor, useModel, usePeers, useSessionState } from '../session/hooks';
 import { useUI, type Tool, type Viewport } from '../state/uiStore';
 import { useSim } from '../sim/simStore';
@@ -29,12 +31,22 @@ import { RemoteCursors } from './RemoteCursors';
 import { AliasPicker } from './AliasPicker';
 import { ConstantSliders } from './ConstantSliders';
 import { DiagramChart } from './DiagramChart';
+import { SelectionBar } from './SelectionBar';
 import { canvasCommands } from './commands';
 
 const GRID = 20;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
 const GESTURE_EVENTS = ['gesturestart', 'gesturechange', 'gestureend'] as const;
+/** A finger that moves less than this (screen pixels) taps. */
+const TAP_SLOP = 8;
+/** Holding a finger this long opens the context menu (on empty space: then dragging selects an area). */
+const LONG_PRESS_MS = 500;
+/** Two taps this close in time and space are a double tap. */
+const DOUBLE_TAP_MS = 350;
+const DOUBLE_TAP_SLOP = 24;
+/** A finger hits elements this far away (screen pixels): fingers are less precise than a mouse. */
+const TOUCH_HIT_SLOP = 14;
 
 const geomCache = new WeakMap<SketchElement, { name?: string; g: ElementGeometry }>();
 function geomOf(el: SketchElement, name: string | undefined): ElementGeometry {
@@ -55,8 +67,12 @@ function flowGeomOf(el: FlowElement, a: Shape | null, b: Shape | null): FlowGeom
 }
 
 type Drag =
-  | { kind: 'pan'; sx: number; sy: number; vp0: Viewport }
-  | { kind: 'marquee'; start: Pt; cur: Pt; additive: boolean; base: string[] }
+  // `tap`: a finger on empty space that has not moved yet; lifted, it clears the selection or places the tool's element at `at`
+  | { kind: 'pan'; sx: number; sy: number; vp0: Viewport; tap?: 'deselect' | 'place'; at?: Pt }
+  // `menu`: started by holding a finger still; lifted without dragging, it opens the context menu instead
+  | { kind: 'marquee'; start: Pt; cur: Pt; additive: boolean; base: string[]; menu?: { x: number; y: number } }
+  // two fingers: the diagram point under their midpoint stays under it while they zoom
+  | { kind: 'pinch'; d0: number; mid0: Pt; vp0: Viewport }
   | { kind: 'move'; ids: string[]; start: Pt; anchor: Pt; applied: Pt; started: boolean; sx: number; sy: number }
   | { kind: 'curve'; id: string; started: boolean }
   | { kind: 'resize'; id: string; start: Pt; w0: number; h0: number; x0: number; y0: number; started: boolean }
@@ -107,6 +123,21 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
   };
   const [spaceDown, setSpaceDown] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; world: Pt; target: ContextTarget } | null>(null);
+  const compact = useCompact();
+  const coarse = useCoarsePointer();
+  const sheetOpen = useUI((s) => s.rightOpen || s.bottomOpen);
+  /** fingers on the canvas (client coordinates) */
+  const touches = useRef(new Map<number, Pt>());
+  /** the current touch gesture: where it started, whether it is still a tap and the selection before it */
+  const gesture = useRef<{ x: number; y: number; tap: boolean; tool: Tool; selection: string[] } | null>(null);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const lastTouchAt = useRef(-Infinity);
+  const longPress = useRef<number | null>(null);
+  const cancelLongPress = () => {
+    if (longPress.current != null) clearTimeout(longPress.current);
+    longPress.current = null;
+  };
+  useEffect(() => cancelLongPress, []);
   const lastPointerWorld = useRef<Pt | null>(null);
   const vpRef = useRef(viewport);
   vpRef.current = viewport;
@@ -206,6 +237,32 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     },
     [geoms, setViewport],
   );
+
+  // When the canvas gets smaller (a phone's panel slides up over it), the selected element stays in sight.
+  const keepInSight = useRef<() => void>(() => {});
+  keepInSight.current = () => {
+    const el = svgRef.current;
+    const g = useUI.getState().selection.map((id) => geoms.get(id)).find(Boolean);
+    if (!el || !g) return;
+    const vp = vpRef.current;
+    const b = g.bounds;
+    const x = vp.x + (b.x + b.w / 2) * vp.zoom;
+    const y = vp.y + (b.y + b.h / 2) * vp.zoom;
+    if (x >= 0 && y >= 0 && x <= el.clientWidth && y <= el.clientHeight) return;
+    setViewport({ ...vp, x: vp.x + el.clientWidth / 2 - x, y: vp.y + el.clientHeight / 2 - y });
+  };
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let size = { w: el.clientWidth, h: el.clientHeight };
+    const ro = new ResizeObserver(() => {
+      const shrunk = el.clientWidth < size.w || el.clientHeight < size.h;
+      size = { w: el.clientWidth, h: el.clientHeight };
+      if (shrunk) keepInSight.current();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // initial fit when the view has no stored viewport
   const fittedRef = useRef<string | null>(null);
@@ -347,14 +404,17 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
   };
 
   /** Topmost element under a world point that satisfies `filter`. */
-  const elementAt = (p: Pt, filter: (el: SketchElement) => boolean, exclude?: string): string | null => {
+  const elementAt = (p: Pt, filter: (el: SketchElement) => boolean, exclude?: string, pad = 4): string | null => {
     let best: string | null = null;
     let bestArea = Infinity;
     for (const el of viewElements) {
       if (el.id === exclude || !filter(el)) continue;
       const g = geoms.get(el.id);
       if (!g) continue;
-      const hit = el.type === 'flow' ? insideShape(g.shape, p, 4) : insideShape(g.shape, p, 4) || boxContains(g.bounds, { x: p.x, y: p.y, w: 0, h: 0 });
+      const hit =
+        el.type === 'flow'
+          ? insideShape(g.shape, p, pad)
+          : insideShape(g.shape, p, pad) || boxContains({ x: g.bounds.x - pad + 4, y: g.bounds.y - pad + 4, w: g.bounds.w + 2 * (pad - 4), h: g.bounds.h + 2 * (pad - 4) }, { x: p.x, y: p.y, w: 0, h: 0 });
       if (!hit) continue;
       const area = g.bounds.w * g.bounds.h;
       if (area < bestArea) {
@@ -364,6 +424,9 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     }
     return best;
   };
+
+  /** How far from an element a pointer still hits it, in diagram units. */
+  const hitPad = (e: { pointerType: string }) => (e.pointerType === 'touch' ? TOUCH_HIT_SLOP / vpRef.current.zoom : 4);
 
   const snap = (v: number) => (snapToGrid ? Math.round(v / GRID) * GRID : v);
 
@@ -400,7 +463,90 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     }
   };
 
+  /** What a click (or a tap) of a creating tool does at `p`. */
+  const placeAt = (p: Pt) => {
+    if (tool === 'alias') useUI.getState().set({ aliasPicker: { x: snap(p.x), y: snap(p.y) } });
+    else createAt(p);
+  };
+
   /* ------------------------------------------------------ pointer events */
+
+  const openContextMenu = (clientX: number, clientY: number, target: { kind: string; id: string } | null) => {
+    const r = containerRef.current!.getBoundingClientRect();
+    let ctx: ContextTarget = { kind: 'canvas' };
+    if (target?.kind === 'element' || target?.kind === 'connector') {
+      if (!useUI.getState().selection.includes(target.id)) useUI.getState().select([target.id]);
+      ctx = { kind: target.kind, id: target.id };
+    }
+    setCtxMenu({ x: clientX - r.left, y: clientY - r.top, world: toWorld(clientX, clientY), target: ctx });
+  };
+
+  /** Drops what the first finger started when a second one lands: the two fingers pinch instead. */
+  const abandonDrag = () => {
+    const d = dragRef.current;
+    if (d?.kind === 'move') {
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      if (d.applied.x || d.applied.y) {
+        actions.moveElements(d.ids, -d.applied.x, -d.applied.y, true);
+        actions.endStep();
+      }
+    } else if (d?.kind === 'curve' || d?.kind === 'resize') {
+      actions.endStep();
+    } else if (d?.kind === 'marquee' && !d.additive) {
+      useUI.getState().select(d.base);
+    }
+    setDrag(null);
+  };
+
+  const onTouchDown = (e: RPointerEvent<SVGSVGElement>, target: { kind: string; id: string } | null): boolean => {
+    lastTouchAt.current = performance.now();
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size > 2) return true;
+    if (touches.current.size === 2) {
+      cancelLongPress();
+      abandonDrag();
+      // the first finger landed on an element: pinching does not select it
+      if (gesture.current) {
+        gesture.current.tap = false;
+        useUI.getState().select(gesture.current.selection);
+      }
+      lastTap.current = null;
+      for (const id of touches.current.keys()) {
+        try {
+          e.currentTarget.setPointerCapture(id);
+        } catch {
+          /* already lifted */
+        }
+      }
+      const [a, b] = [...touches.current.values()];
+      setDrag({ kind: 'pinch', d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, vp0: vpRef.current });
+      return true;
+    }
+    gesture.current = { x: e.clientX, y: e.clientY, tap: true, tool, selection };
+    // holding a finger still: the context menu, or (on empty space) selecting an area
+    if (tool === 'select' || readOnly) {
+      const { clientX: x, clientY: y } = e;
+      cancelLongPress();
+      longPress.current = window.setTimeout(() => {
+        longPress.current = null;
+        if (!gesture.current?.tap || touches.current.size !== 1) return;
+        if (target && target.kind !== 'element' && target.kind !== 'connector') return;
+        navigator.vibrate?.(10);
+        gesture.current.tap = false;
+        const d = dragRef.current;
+        if (!readOnly && !target && d?.kind === 'pan') {
+          const at = toWorld(x, y);
+          useUI.getState().select([]);
+          setDrag({ kind: 'marquee', start: at, cur: at, additive: false, base: [], menu: { x, y } });
+          return;
+        }
+        abandonDrag();
+        openContextMenu(x, y, target);
+      }, LONG_PRESS_MS);
+    }
+    return false;
+  };
 
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
     // keep focus management in our hands (the default mousedown action would
@@ -413,8 +559,15 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     setCtxMenu(null);
     if (renaming) useUI.getState().setRenaming(null);
     const world = toWorld(e.clientX, e.clientY);
-    const target = hitTarget(e);
+    const touch = e.pointerType === 'touch';
+    // a finger that lands just next to an element still hits it
+    let target = hitTarget(e);
+    if (!target && touch) {
+      const id = elementAt(world, () => true, undefined, hitPad(e));
+      if (id) target = { kind: 'element', id };
+    }
     const vp = vpRef.current;
+    if (touch && onTouchDown(e, target)) return;
 
     if (e.button === 1 || (e.button === 0 && (tool === 'hand' || spaceDown))) {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -426,7 +579,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     // pending click-click connector / flow
     const d0 = dragRef.current;
     if (d0 && (d0.kind === 'connector' || d0.kind === 'flow') && d0.pending) {
-      finishLinkDrag(world);
+      finishLinkDrag(world, hitPad(e));
       return;
     }
 
@@ -435,17 +588,17 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
         useUI.getState().select(e.shiftKey ? toggle(selection, target.id) : [target.id]);
       } else {
         e.currentTarget.setPointerCapture(e.pointerId);
-        setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vp0: vp });
+        setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vp0: vp, tap: touch ? 'deselect' : undefined });
       }
       return;
     }
 
-    if (CREATE_TOOLS.includes(tool)) {
-      createAt(world);
-      return;
-    }
-    if (tool === 'alias') {
-      useUI.getState().set({ aliasPicker: { x: snap(world.x), y: snap(world.y) } });
+    if (CREATE_TOOLS.includes(tool) || tool === 'alias') {
+      // a finger places on release: it may become a pinch, or drag the diagram instead
+      if (touch) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vp0: vp, tap: 'place', at: world });
+      } else placeAt(world);
       return;
     }
     if (tool === 'connector') {
@@ -509,8 +662,12 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
       useUI.getState().select(e.shiftKey ? toggle(selection, target.id) : [target.id]);
       return;
     }
-    // empty canvas
+    // empty canvas: a finger drags the diagram (holding it still first selects an area instead)
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (touch) {
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vp0: vp, tap: 'deselect' });
+      return;
+    }
     const additive = e.shiftKey || e.metaKey || e.ctrlKey;
     if (!additive) useUI.getState().select([]);
     setDrag({ kind: 'marquee', start: world, cur: world, additive, base: additive ? selection : [] });
@@ -538,18 +695,43 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     const world = toWorld(e.clientX, e.clientY);
     lastPointerWorld.current = world;
     updateCursor(world);
+    const touch = e.pointerType === 'touch';
+    if (touch) {
+      if (!touches.current.has(e.pointerId)) return;
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const g = gesture.current;
+      if (g?.tap && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_SLOP) {
+        g.tap = false;
+        cancelLongPress();
+      }
+    }
     const d = dragRef.current;
     if (!d) return;
     switch (d.kind) {
       case 'pan':
+        if (d.tap) {
+          // not before the finger really moves: a tap does not nudge the diagram
+          if (gesture.current?.tap) return;
+          d.tap = undefined;
+        }
         setViewport({ ...d.vp0, x: d.vp0.x + e.clientX - d.sx, y: d.vp0.y + e.clientY - d.sy });
         break;
+      case 'pinch': {
+        const [a, b] = [...touches.current.values()];
+        if (!a || !b) break;
+        const r = svgRef.current!.getBoundingClientRect();
+        const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (d.vp0.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / d.d0));
+        const wx = (d.mid0.x - r.left - d.vp0.x) / d.vp0.zoom;
+        const wy = (d.mid0.y - r.top - d.vp0.y) / d.vp0.zoom;
+        setViewport({ x: (a.x + b.x) / 2 - r.left - wx * zoom, y: (a.y + b.y) / 2 - r.top - wy * zoom, zoom });
+        break;
+      }
       case 'marquee':
         setDrag({ ...d, cur: world });
         break;
       case 'move': {
         if (!d.started) {
-          if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 3) return;
+          if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < (touch ? TAP_SLOP : 3)) return;
           d.started = true;
         }
         pendingMove.current = { x: world.x - d.start.x, y: world.y - d.start.y };
@@ -575,25 +757,25 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
         break;
       }
       case 'connector': {
-        const moved = d.moved || (!d.pending && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4);
-        const tgt = elementAt(world, (el) => ['stock', 'aux', 'flow'].includes(el.type), d.from);
+        const moved = d.moved || (!d.pending && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > (touch ? TAP_SLOP : 4));
+        const tgt = elementAt(world, (el) => ['stock', 'aux', 'flow'].includes(el.type), d.from, hitPad(e));
         setDrag({ ...d, cur: world, moved, target: tgt && actions.canConnect(d.from, tgt) ? tgt : null });
         break;
       }
       case 'flow': {
-        const moved = d.moved || (!d.pending && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 4);
-        const tgt = elementAt(world, (el) => el.type === 'stock' || el.type === 'cloud', d.fromId ?? undefined);
+        const moved = d.moved || (!d.pending && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > (touch ? TAP_SLOP : 4));
+        const tgt = elementAt(world, (el) => el.type === 'stock' || el.type === 'cloud', d.fromId ?? undefined, hitPad(e));
         setDrag({ ...d, cur: world, moved, target: tgt });
         break;
       }
     }
   };
 
-  const finishLinkDrag = (world: Pt) => {
+  const finishLinkDrag = (world: Pt, pad?: number) => {
     const d = dragRef.current;
     if (!d) return;
     if (d.kind === 'connector') {
-      const tgt = d.target ?? elementAt(world, (el) => ['stock', 'aux', 'flow'].includes(el.type), d.from);
+      const tgt = d.target ?? elementAt(world, (el) => ['stock', 'aux', 'flow'].includes(el.type), d.from, pad);
       if (tgt && actions.canConnect(d.from, tgt)) {
         const id = actions.createConnector(d.from, tgt, defaultCurve(elById.get(d.from)!, elById.get(tgt)!));
         if (id) useUI.getState().select([id]);
@@ -602,7 +784,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
         toast.message(t('canvas.cannotConnect'));
       }
     } else if (d.kind === 'flow') {
-      const tgt = d.target ?? elementAt(world, (el) => el.type === 'stock' || el.type === 'cloud', d.fromId ?? undefined);
+      const tgt = d.target ?? elementAt(world, (el) => el.type === 'stock' || el.type === 'cloud', d.fromId ?? undefined, pad);
       const from = d.fromId ? { elementId: d.fromId } : { x: snap(d.start.x), y: snap(d.start.y) };
       const to = tgt ? { elementId: tgt } : { x: snap(world.x), y: snap(world.y) };
       const res = actions.createFlow(viewId, from, to);
@@ -615,7 +797,39 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     setDrag(null);
   };
 
+  /** Ends a touch: a finger lifted after a pinch ends it, and a second tap right after the first is a double tap. */
+  const onTouchUp = (e: RPointerEvent<SVGSVGElement>): boolean => {
+    if (!touches.current.delete(e.pointerId)) return true;
+    cancelLongPress();
+    const g = gesture.current;
+    if (dragRef.current?.kind === 'pinch') {
+      setDrag(null);
+      return true;
+    }
+    if (touches.current.size) return true;
+    gesture.current = null;
+    if (!g?.tap) {
+      lastTap.current = null;
+      return false;
+    }
+    const now = performance.now();
+    const prev = lastTap.current;
+    if (g.tool === 'select' && prev && now - prev.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < DOUBLE_TAP_SLOP) {
+      lastTap.current = null;
+      finishDrag(e);
+      doubleClickAt(e.clientX, e.clientY, e.pointerType);
+      return true;
+    }
+    lastTap.current = { t: now, x: e.clientX, y: e.clientY };
+    return false;
+  };
+
   const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'touch' && onTouchUp(e)) return;
+    finishDrag(e);
+  };
+
+  const finishDrag = (e: RPointerEvent<SVGSVGElement>) => {
     const d = dragRef.current;
     if (!d) return;
     const world = toWorld(e.clientX, e.clientY);
@@ -625,9 +839,16 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
       /* not captured */
     }
     switch (d.kind) {
+      case 'pan':
+        if (d.tap === 'deselect') useUI.getState().select([]);
+        else if (d.tap === 'place' && d.at) placeAt(d.at);
+        break;
       case 'marquee': {
         const box = normalizeBox(d.start, world);
-        if (box.w < 2 && box.h < 2) break;
+        if (box.w < 2 && box.h < 2) {
+          if (d.menu) openContextMenu(d.menu.x, d.menu.y, null);
+          break;
+        }
         const ids = new Set(d.base);
         for (const el of viewElements) {
           const g = geoms.get(el.id);
@@ -671,14 +892,17 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
           setDrag({ ...d, pending: true }); // click-click mode: wait for the second click
           return;
         }
-        finishLinkDrag(world);
+        finishLinkDrag(world, hitPad(e));
         return;
     }
     setDrag(null);
   };
 
   /** Touch/pen interactions can be cancelled by the browser: end any drag cleanly. */
-  const onPointerCancel = () => {
+  const onPointerCancel = (e: RPointerEvent<SVGSVGElement>) => {
+    touches.current.delete(e.pointerId);
+    if (!touches.current.size) gesture.current = null;
+    cancelLongPress();
     const d = dragRef.current;
     if (!d) return;
     if (d.kind === 'move' && rafRef.current != null) {
@@ -690,9 +914,19 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
   };
 
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    // fingers have their own double tap (some browsers also send a dblclick)
+    if (performance.now() - lastTouchAt.current < 1000) return;
+    doubleClickAt(e.clientX, e.clientY);
+  };
+
+  const doubleClickAt = (clientX: number, clientY: number, pointerType = 'mouse') => {
     if (readOnly) return;
     // pointer capture retargets click/dblclick to the <svg>, so hit-test by position
-    const target = hitTarget({ target: document.elementFromPoint(e.clientX, e.clientY) });
+    let target = hitTarget({ target: document.elementFromPoint(clientX, clientY) });
+    if (!target && pointerType === 'touch') {
+      const id = elementAt(toWorld(clientX, clientY), () => true, undefined, hitPad({ pointerType }));
+      if (id) target = { kind: 'element', id };
+    }
     if (target?.kind === 'curve') {
       actions.updateConnector(target.id, { curve: undefined });
       return;
@@ -709,7 +943,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
       return;
     }
     if (!target && tool === 'select') {
-      const world = toWorld(e.clientX, e.clientY);
+      const world = toWorld(clientX, clientY);
       const { elementId } = actions.createVariable('aux', viewId, snap(world.x), snap(world.y));
       useUI.getState().select([elementId]);
       useUI.getState().setRenaming(elementId);
@@ -718,15 +952,9 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
 
   const onContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
-    const target = hitTarget(e);
-    const r = containerRef.current!.getBoundingClientRect();
-    const world = toWorld(e.clientX, e.clientY);
-    let ctx: ContextTarget = { kind: 'canvas' };
-    if (target?.kind === 'element' || target?.kind === 'connector') {
-      if (!selection.includes(target.id)) useUI.getState().select([target.id]);
-      ctx = { kind: target.kind, id: target.id };
-    }
-    setCtxMenu({ x: e.clientX - r.left, y: e.clientY - r.top, world, target: ctx });
+    // a held finger opens the menu itself (see onTouchDown)
+    if (touches.current.size || performance.now() - lastTouchAt.current < 1000) return;
+    openContextMenu(e.clientX, e.clientY, hitTarget(e));
   };
 
   /* ------------------------------------------------------------ keyboard */
@@ -893,6 +1121,16 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
 
   /* ------------------------------------------------------------- render */
 
+  /** Where the context menu of a selected element or arrow opens (diagram coordinates). */
+  const selectionAnchor = (id: string): Pt | null => {
+    const g = geoms.get(id);
+    if (g) return shapeCenter(g.shape);
+    const c = viewConnectors.find((x) => x.id === id);
+    const a = c && geoms.get(c.from);
+    const b = c && geoms.get(c.to);
+    return (a && b && connectorGeometry(a.shape, b.shape, c.curve)?.mid) || null;
+  };
+
   const sparkFor = (v: Variable | undefined): Float64Array | null => {
     if (!v || !showSparklines || !current) return null;
     if (synthesim && constVarIds.has(v.id)) return null;
@@ -924,6 +1162,8 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
 
   const z = viewport.zoom;
   const gridSize = GRID * z;
+  // handles a finger can grab
+  const handle = coarse ? 2 : 1;
 
   const flows = viewElements.filter((e): e is FlowElement => e.type === 'flow');
   const others = viewElements.filter((e) => e.type !== 'flow' && e.type !== 'graph');
@@ -958,7 +1198,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     >
       <svg
         ref={svgRef}
-        className="absolute inset-0 h-full w-full touch-none select-none"
+        className="absolute inset-0 h-full w-full touch-none select-none [-webkit-touch-callout:none]"
         style={{ cursor }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -1041,7 +1281,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
                 data-id={selectedConnector.id}
                 cx={g.mid.x}
                 cy={g.mid.y}
-                r={5 / z}
+                r={(5 * handle) / z}
                 fill="var(--surface)"
                 stroke="var(--primary)"
                 strokeWidth={1.5 / z}
@@ -1059,11 +1299,11 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
               <rect
                 data-hit="resize"
                 data-id={selectedResizable.id}
-                x={s.cx + s.w / 2 - 4 / z}
-                y={s.cy + s.h / 2 - 4 / z}
-                width={8 / z}
-                height={8 / z}
-                rx={1.5 / z}
+                x={s.cx + s.w / 2 - (4 * handle) / z}
+                y={s.cy + s.h / 2 - (4 * handle) / z}
+                width={(8 * handle) / z}
+                height={(8 * handle) / z}
+                rx={(1.5 * handle) / z}
                 fill="var(--surface)"
                 stroke="var(--primary)"
                 strokeWidth={1.5 / z}
@@ -1135,17 +1375,32 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
         />
       )}
       {viewElements.length === 0 && !readOnly && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
           <div className="max-w-sm rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-5 text-center backdrop-blur-sm">
             <div className="text-sm font-medium">{t('canvas.emptyTitle')}</div>
-            <div className="mt-1 text-xs leading-relaxed text-fg-muted">{t('canvas.emptyHint')}</div>
+            <div className="mt-1 text-xs leading-relaxed text-fg-muted">{t(compact ? 'canvas.emptyHintTouch' : 'canvas.emptyHint')}</div>
           </div>
         </div>
       )}
       {(tool === 'connector' || tool === 'flow') && (
-        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-fg/85 px-3 py-1 text-xs text-bg shadow-pop">
-          {tool === 'connector' ? t('canvas.hintConnector') : t('canvas.hintFlow')}
+        <div
+          className={cn(
+            'pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-fg/85 px-3 py-1 text-center text-xs text-bg shadow-pop',
+            compact ? 'top-14 w-max max-w-[calc(100%-24px)]' : 'top-3',
+          )}
+        >
+          {tool === 'connector' ? t(coarse ? 'canvas.hintConnectorTouch' : 'canvas.hintConnector') : t('canvas.hintFlow')}
         </div>
+      )}
+      {compact && !drag && !renaming && !ctxMenu && !sheetOpen && selection.length > 0 && (
+        <SelectionBar
+          viewId={viewId}
+          onMore={(id) => {
+            const r = containerRef.current!.getBoundingClientRect();
+            const at = selectionAnchor(id);
+            if (at) openContextMenu(r.left + vpRef.current.x + at.x * vpRef.current.zoom, r.top + vpRef.current.y + at.y * vpRef.current.zoom, { kind: elById.has(id) ? 'element' : 'connector', id });
+          }}
+        />
       )}
     </div>
   );

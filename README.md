@@ -57,6 +57,7 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 
 **その他**
 - 日本語 / 英語 UI（切替可能、ユーザーごとに保存）、ライト / ダークテーマ
+- **スマートフォン・タブレット対応**：小さな画面では図を全画面に表示し、ツールは画面下に、パネル（プロパティ・結果）は下から出るシートに切り替わります。2 本指でズーム、長押しでメニュー、ダブルタップで名前の変更
 - プラグイン機構（関数・インポーター・エクスポーター・結果パネル）と REST API・MCP
 - **他のアプリへの埋め込み**：サーバー無しで動くエディタ（`embed.html`）を、タグごとに Release の `webvensim-embed.tar.gz` として配布。ファイル管理などのアプリが iframe に入れ、`.mdl` を postMessage で渡して保存します（[docs/EMBEDDING.md](docs/EMBEDDING.md)）
 
@@ -101,6 +102,7 @@ Authentik と Google ログインの設定手順は [docs/DEPLOYMENT.md](docs/DE
 | パン / ズーム | `Space`＋ドラッグ、ホイール / `Ctrl`＋ホイール |
 | 実行 | `Ctrl+Enter`（自動実行もオン） |
 | Python ノートブック | 上部の「Python」ボタン。セルの実行は `Shift+Enter`、補完は `Tab`、`Esc` のあと `A`/`B` でセル追加 |
+| スマートフォン（タッチ） | 2 本指でつまんでズーム、空白を 1 本指でドラッグして移動、要素をタップで選択（下に「編集・グラフ・削除」のボタン）、ダブルタップで名前の変更、長押しでメニュー、空白を長押ししてからドラッグで範囲選択 |
 
 その他のショートカットは画面右上の「…」→「キーボードショートカット」、関数一覧は「関数リファレンス」にあります。
 
@@ -164,6 +166,8 @@ WebVensim is a browser-based system dynamics modeling tool for teams.
   (**Google via Authentik**), editor/viewer roles, invitation links, version history.
 - **Compatibility:** Vensim `.mdl` import/export (including graphs, tables and sliders placed on the sketch and custom graphs); 125 SDXorg test models match Vensim's output within 0.1 %.
 - **i18n & extensibility:** English/Japanese UI, light/dark theme, plugin registry and REST API.
+- **Phones and tablets:** on a small screen the diagram fills the screen, the tools move to the bottom and the panels
+  become sheets that slide up one at a time; pinch to zoom, hold a finger for the context menu, double-tap to rename.
 - **Embedding:** the editor without the server (`embed.html`, released as `webvensim-embed.tar.gz` for every tag) runs in
   a frame of another application, which sends and stores the `.mdl` file over `postMessage` ([docs/EMBEDDING.md](docs/EMBEDDING.md)).
 

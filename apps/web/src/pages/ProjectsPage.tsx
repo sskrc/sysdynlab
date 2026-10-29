@@ -62,7 +62,7 @@ export function ProjectsPage() {
   return (
     <div className="flex min-h-full flex-col">
       <AppHeader user={me ?? null} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{t('projects.title')}</h1>

@@ -1,5 +1,6 @@
 import * as T from '@radix-ui/react-tooltip';
 import type { ReactNode } from 'react';
+import { useCoarsePointer } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
 export const TooltipProvider = T.Provider;
@@ -17,7 +18,9 @@ export function Tooltip({
   shortcut?: string;
   className?: string;
 }) {
-  if (!content) return <>{children}</>;
+  // a finger cannot hover; a tooltip would only pop up when a closed menu gives the focus back
+  const coarse = useCoarsePointer();
+  if (!content || coarse) return <>{children}</>;
   return (
     <T.Root>
       <T.Trigger asChild>{children}</T.Trigger>

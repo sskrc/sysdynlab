@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- an on-screen keyboard makes the page smaller (instead of covering the editor's lower part) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <meta name="description" content="WebVensim — collaborative system dynamics modeling in your browser" />
     <title>WebVensim</title>
     <script>
@@ -13,6 +14,11 @@
           document.documentElement.classList.add('dark');
         }
       } catch (e) {}
+      // iOS zooms into every text field whose font is smaller than 16px, and stays zoomed in.
+      // A maximum scale stops that (iOS still lets people pinch-zoom the page).
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
+      }
     </script>
   </head>
   <body>

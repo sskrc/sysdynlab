@@ -26,9 +26,10 @@ import { Dialog } from '@/components/ui/dialog';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger } from '@/components/ui/dropdown';
 import { Badge, Kbd, Popover, PopoverContent, PopoverTrigger } from '@/components/ui/misc';
 import { Tooltip } from '@/components/ui/tooltip';
+import { useCompact } from '@/lib/media';
 import { cn, downloadBlob, downloadText, safeFilename } from '@/lib/utils';
 import { useEditor, useSessionState } from '../session/hooks';
-import { useUI } from '../state/uiStore';
+import { notebookSplitShown, useUI } from '../state/uiStore';
 import type { CellEditorHandle, RunMode } from './CellEditor';
 import { useNotebookRuntime } from './controller';
 import type { CellMeta } from './docStore';
@@ -298,7 +299,8 @@ function KernelChip({ nbId }: { nbId: string }) {
 function NotebookToolbar({ nbId, name, readOnly, selected }: { nbId: string; name: string; readOnly: boolean; selected: string | null }) {
   const { t } = useTranslation();
   const nb = useNotebooks();
-  const split = useUI((s) => s.notebookSplit);
+  const compact = useCompact();
+  const split = useUI((s) => notebookSplitShown(s, compact));
   const status = useNotebookRuntime((s) => s.kernels[nbId]?.status);
   const canInterrupt = useNotebookRuntime((s) => s.kernels[nbId]?.canInterrupt ?? false);
   const [editing, setEditing] = useState(false);
@@ -340,7 +342,7 @@ function NotebookToolbar({ nbId, name, readOnly, selected }: { nbId: string; nam
 
   return (
     <div className="@container flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-surface px-2">
-      <NotebookText className="ml-1 size-4 shrink-0 text-primary" />
+      {!compact && <NotebookText className="ml-1 size-4 shrink-0 text-primary" />}
       {editing ? (
         <input
           autoFocus
@@ -366,33 +368,38 @@ function NotebookToolbar({ nbId, name, readOnly, selected }: { nbId: string; nam
         </button>
       )}
       <KernelChip nbId={nbId} />
-      <div className="mx-1 h-5 w-px bg-border" />
+      {!compact && <div className="mx-1 h-5 w-px bg-border" />}
       <Tooltip content={t('notebook.runAll')} side="bottom">
         <Button size="sm" variant="ghost" className="h-8" onClick={runAll} disabled={status === 'dead'} data-testid="run-all">
           <FastForward />
           <span className="hidden @3xl:inline">{t('notebook.runAll')}</span>
         </Button>
       </Tooltip>
-      <Tooltip content={canInterrupt ? t('notebook.interrupt') : t('notebook.interruptRestart')} side="bottom">
-        <Button size="icon-sm" variant="ghost" onClick={interrupt} disabled={status !== 'busy'} aria-label={t('notebook.interrupt')}>
-          <CircleStop />
-        </Button>
-      </Tooltip>
-      <Tooltip content={t('notebook.restart')} side="bottom">
-        <Button size="icon-sm" variant="ghost" onClick={() => setConfirm('restart')} aria-label={t('notebook.restart')} data-testid="restart-kernel">
-          <RotateCcw />
-        </Button>
-      </Tooltip>
-      {!readOnly && (
-        <Tooltip content={t('notebook.clearOutputs')} side="bottom">
-          <Button size="icon-sm" variant="ghost" onClick={() => nb.clearOutputs(nbId)} aria-label={t('notebook.clearOutputs')}>
-            <Eraser />
-          </Button>
-        </Tooltip>
+      {/* a phone keeps these in the menu */}
+      {!compact && (
+        <>
+          <Tooltip content={canInterrupt ? t('notebook.interrupt') : t('notebook.interruptRestart')} side="bottom">
+            <Button size="icon-sm" variant="ghost" onClick={interrupt} disabled={status !== 'busy'} aria-label={t('notebook.interrupt')}>
+              <CircleStop />
+            </Button>
+          </Tooltip>
+          <Tooltip content={t('notebook.restart')} side="bottom">
+            <Button size="icon-sm" variant="ghost" onClick={() => setConfirm('restart')} aria-label={t('notebook.restart')} data-testid="restart-kernel">
+              <RotateCcw />
+            </Button>
+          </Tooltip>
+          {!readOnly && (
+            <Tooltip content={t('notebook.clearOutputs')} side="bottom">
+              <Button size="icon-sm" variant="ghost" onClick={() => nb.clearOutputs(nbId)} aria-label={t('notebook.clearOutputs')}>
+                <Eraser />
+              </Button>
+            </Tooltip>
+          )}
+        </>
       )}
       {!readOnly && (
         <>
-          <div className="mx-1 h-5 w-px bg-border" />
+          {!compact && <div className="mx-1 h-5 w-px bg-border" />}
           <Button size="sm" variant="ghost" className="h-8" onClick={() => addCell('code')}>
             <Code2 />
             <span className="hidden @4xl:inline">{t('notebook.code')}</span>
@@ -424,6 +431,25 @@ function NotebookToolbar({ nbId, name, readOnly, selected }: { nbId: string; nam
           </Button>
         </DropdownTrigger>
         <DropdownContent align="end" className="min-w-[230px]">
+          {compact && (
+            <>
+              <DropdownItem disabled={status !== 'busy'} onSelect={interrupt}>
+                <CircleStop />
+                {t('notebook.interrupt')}
+              </DropdownItem>
+              <DropdownItem onSelect={() => setConfirm('restart')}>
+                <RotateCcw />
+                {t('notebook.restart')}
+              </DropdownItem>
+              {!readOnly && (
+                <DropdownItem onSelect={() => nb.clearOutputs(nbId)}>
+                  <Eraser />
+                  {t('notebook.clearOutputs')}
+                </DropdownItem>
+              )}
+              <DropdownSeparator />
+            </>
+          )}
           <DropdownItem onSelect={() => download('ipynb')}>
             <Download />
             {t('notebook.downloadIpynb')}
@@ -449,16 +475,22 @@ function NotebookToolbar({ nbId, name, readOnly, selected }: { nbId: string; nam
           )}
         </DropdownContent>
       </DropdownMenu>
-      <Tooltip content={split ? t('notebook.hideDiagram') : t('notebook.showDiagram')} side="bottom">
-        <Button size="icon-sm" variant="ghost" active={split} onClick={() => useUI.getState().set({ notebookSplit: !split })} aria-label={t('notebook.showDiagram')}>
-          <Columns2 />
-        </Button>
-      </Tooltip>
-      <Tooltip content={t('notebook.close')} side="bottom">
-        <Button size="icon-sm" variant="ghost" onClick={() => useUI.getState().set({ notebookId: null })} aria-label={t('notebook.close')}>
-          <X />
-        </Button>
-      </Tooltip>
+      {/* a phone has no room for both */}
+      {!compact && (
+        <Tooltip content={split ? t('notebook.hideDiagram') : t('notebook.showDiagram')} side="bottom">
+          <Button size="icon-sm" variant="ghost" active={split} onClick={() => useUI.getState().set({ notebookSplit: !split })} aria-label={t('notebook.showDiagram')}>
+            <Columns2 />
+          </Button>
+        </Tooltip>
+      )}
+      {/* a phone goes back with the diagram's tab below */}
+      {!compact && (
+        <Tooltip content={t('notebook.close')} side="bottom">
+          <Button size="icon-sm" variant="ghost" onClick={() => useUI.getState().set({ notebookId: null })} aria-label={t('notebook.close')}>
+            <X />
+          </Button>
+        </Tooltip>
+      )}
 
       <Dialog
         open={confirm !== null}

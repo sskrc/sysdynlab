@@ -352,7 +352,8 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
 | `editor/session/` | `EditorSession` (Y.Doc, model snapshot, connection state, presence) with `CollabSession` (a project on the server, through Hocuspocus) and `LocalSession` (a document in the page, for the embedded editor); `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo; refactorings and patches from `@webvensim/edit`), transaction `origins`, hooks |
 | `editor/features.ts` | `EditorFeatures`: what the editor shows besides the model (server features, notebooks, language/theme menus, tour); `APP_FEATURES` / `EMBED_FEATURES` |
 | `embed/` | The editor for other applications (`embed.html`, `pnpm build:embed`): `EmbedApp` (one file at a time over `postMessage`), `EmbeddedFile` (dirty state, save, changes made elsewhere as patches), `protocol.ts` (`wv-embed/1`). See docs/EMBEDDING.md |
-| `editor/canvas/` | SVG diagram editor: geometry (arcs through a control point, orthogonal pipe routing), nodes, tools, inline editor, context menu, remote cursors |
+| `editor/canvas/` | SVG diagram editor: geometry (arcs through a control point, orthogonal pipe routing), nodes, tools, inline editor, context menu, remote cursors; touch gestures (two-finger pinch/pan, long press for the menu or an area, double tap, a wider hit area for fingers) and the phone's selection bar |
+| `lib/media.ts` | `useCompact()` (`COMPACT_QUERY`: phones and small windows) and `useCoarsePointer()`. Compact, `EditorLayout` shows the diagram or a notebook alone, the tools in a row at the bottom, and the side and results panels as sheets, one at a time (opening one closes the other, see `uiStore`); the top bar keeps undo and run and moves the rest into its menu. Their visibility on a phone is not saved over the large layout's preferences |
 | `editor/inspector/` | Variable inspector (CodeMirror equation editor with completion/lint, lookup editor), model panel, SyntheSim |
 | `editor/results/` | ECharts graphs, table, causes strip, runs, sensitivity, optimization |
 | `editor/analysis/` | Check, causes/uses trees, loops, units, equation document |
@@ -368,7 +369,7 @@ The server persists the document (debounced) into `projects.ydoc` and keeps
 |---|---|
 | `pnpm test` | vitest in every package (engine numerics, parser, mdl round trips, editing operations and layout, server API incl. real WebSocket clients, a mock OIDC provider, the official MCP SDK client and the Python client) |
 | `pnpm test:compat` | SDXorg Vensim test models: our `.mdl` parser + engine vs. Vensim's reference output |
-| `pnpm e2e` | Playwright browser tests (auth, modeling with the tools, undo/redo, rename, import, two-user collaboration, viewer role, Python notebook with PySD) |
+| `pnpm e2e` | Playwright browser tests (auth, modeling with the tools, undo/redo, rename, import, two-user collaboration, viewer role, Python notebook with PySD, a phone with touch gestures: `e2e/mobile.spec.ts`) |
 
 ## Extensibility
 

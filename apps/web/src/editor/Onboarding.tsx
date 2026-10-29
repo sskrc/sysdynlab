@@ -3,11 +3,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/misc';
+import { useCompact } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { useSessionState } from './session/hooks';
 
 const KEY = 'wv-onboarding-done';
 const STEPS = ['stocks', 'variables', 'equations', 'simulate', 'share'] as const;
+/** Steps that tell a phone's user something else (no keyboard, tools below, sheets instead of panels). */
+const TOUCH_BODY = new Set<string>(['stocks', 'variables', 'equations']);
 const KEYS: Record<(typeof STEPS)[number], string[]> = {
   stocks: ['S', 'F'],
   variables: ['A', 'C'],
@@ -28,6 +31,7 @@ function done(): boolean {
 export function Onboarding() {
   const { t } = useTranslation();
   const readOnly = useSessionState((s) => s.readOnly);
+  const compact = useCompact();
   const [open, setOpen] = useState(() => !done());
   const [step, setStep] = useState(0);
   if (!open || readOnly) return null;
@@ -42,7 +46,7 @@ export function Onboarding() {
   const id = STEPS[step];
   return (
     <div
-      className="pointer-events-auto w-80 rounded-2xl border border-border bg-surface p-4 shadow-pop"
+      className="pointer-events-auto w-80 max-w-full rounded-2xl border border-border bg-surface p-4 shadow-pop"
       style={{ animation: 'popIn 160ms ease-out' }}
       role="dialog"
       aria-label={t('tour.title')}
@@ -57,8 +61,8 @@ export function Onboarding() {
         </button>
       </div>
       <h3 className="mt-2 text-sm font-semibold">{t(`tour.${id}.title`)}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-fg-muted">{t(`tour.${id}.body`)}</p>
-      {KEYS[id].length > 0 && (
+      <p className="mt-1 text-xs leading-relaxed text-fg-muted">{t(compact && TOUCH_BODY.has(id) ? `tour.${id}.bodyTouch` : `tour.${id}.body`)}</p>
+      {KEYS[id].length > 0 && !compact && (
         <div className="mt-2 flex gap-1">
           {KEYS[id].map((k) => (
             <Kbd key={k}>{k}</Kbd>

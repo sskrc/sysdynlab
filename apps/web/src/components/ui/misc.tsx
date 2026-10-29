@@ -38,7 +38,7 @@ export function PopoverContent({ className, sideOffset = 6, ...props }: Componen
     <P.Portal>
       <P.Content
         sideOffset={sideOffset}
-        className={cn('z-50 rounded-xl border border-border bg-surface p-3 text-sm shadow-pop outline-none', className)}
+        className={cn('z-50 max-w-[calc(100vw-16px)] rounded-xl border border-border bg-surface p-3 text-sm shadow-pop outline-none', className)}
         {...props}
       />
     </P.Portal>

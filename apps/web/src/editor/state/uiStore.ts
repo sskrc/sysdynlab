@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isCompact } from '@/lib/media';
 
 export type Tool = 'select' | 'hand' | 'stock' | 'aux' | 'flow' | 'connector' | 'alias' | 'comment' | 'loop' | 'graph';
 
@@ -55,6 +56,8 @@ interface UIState {
   notebookSplit: boolean;
   /** width of the notebook when it is next to the diagram */
   notebookWidth: number;
+  /** Height of a panel shown as a sheet on a phone, as a fraction of the editor's height. */
+  sheetSize: number;
   /**
    * Panel visibility of the layout that is not active: the diagram and a notebook shown alone
    * remember their own (bottomOpen / rightOpen always describe the active layout).
@@ -94,6 +97,7 @@ export const useUI = create<UIState>((set) => ({
   notebookId: null,
   notebookSplit: false,
   notebookWidth: 640,
+  sheetSize: 0.5,
   otherPanels: { bottomOpen: false, rightOpen: false },
 
   setTool: (tool, locked = false) => set({ tool, toolLocked: locked, aliasPicker: null }),
@@ -120,6 +124,19 @@ useUI.subscribe((s) => {
   useUI.setState({ bottomOpen: s.otherPanels.bottomOpen, rightOpen: s.otherPanels.rightOpen, otherPanels: { bottomOpen: s.bottomOpen, rightOpen: s.rightOpen } });
 });
 
+// On a phone the panels are sheets over the same space: opening one closes the other
+useUI.subscribe((s, prev) => {
+  if (!s.rightOpen || !s.bottomOpen || !isCompact()) return;
+  // the one opened last stays (the side panel when both were opened at once)
+  if (prev.rightOpen && !prev.bottomOpen) useUI.setState({ rightOpen: false });
+  else useUI.setState({ bottomOpen: false });
+});
+
+/** Whether a notebook is shown next to the diagram (never on a phone: there is no room). */
+export function notebookSplitShown(s: Pick<UIState, 'notebookSplit'>, compact = isCompact()): boolean {
+  return s.notebookSplit && !compact;
+}
+
 const PREFS_KEY = 'wv-editor-prefs-v2';
 const PERSISTED = [
   'rightWidth',
@@ -131,6 +148,7 @@ const PERSISTED = [
   'showSparklines',
   'notebookSplit',
   'notebookWidth',
+  'sheetSize',
 ] as const;
 
 export function loadUIPrefs(): void {
@@ -144,6 +162,8 @@ export function loadUIPrefs(): void {
     const nb = prefs.notebookPanels as Partial<PanelVisibility> | undefined;
     patch.otherPanels = { bottomOpen: nb?.bottomOpen === true, rightOpen: nb?.rightOpen === true };
     activeLayout = 'diagram';
+    // a phone opens on the diagram alone; the panels are a tap away
+    if (isCompact()) Object.assign(patch, { bottomOpen: false, rightOpen: false, otherPanels: { bottomOpen: false, rightOpen: false } });
     useUI.setState({ ...patch, notebookId: null });
   } catch {
     /* ignore */
@@ -158,6 +178,11 @@ export function startPersistingUIPrefs(): () => void {
       const active = { bottomOpen: s.bottomOpen, rightOpen: s.rightOpen };
       const [diagram, notebook] = layoutOf(s) === 'diagram' ? [active, s.otherPanels] : [s.otherPanels, active];
       Object.assign(prefs, diagram, { notebookPanels: notebook });
+      // sheets opened on a phone (or a small window) do not change the panels of the large layout
+      if (isCompact()) {
+        const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Record<string, unknown>;
+        for (const k of ['bottomOpen', 'rightOpen', 'notebookPanels']) prefs[k] = stored[k];
+      }
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch {
       /* ignore */

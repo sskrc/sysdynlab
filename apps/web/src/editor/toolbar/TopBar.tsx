@@ -10,6 +10,7 @@ import {
   FileCode2,
   FileJson,
   FileUp,
+  FolderOpen,
   History,
   Image,
   Keyboard,
@@ -23,18 +24,21 @@ import {
   Share2,
   Sheet,
   Undo2,
+  UserCog,
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import { useMe } from '@/auth/auth';
-import { LanguageMenu, ThemeToggle, UserMenu } from '@/components/AppMenus';
+import { AppearanceMenuItems, LanguageMenu, ThemeToggle, UserMenu } from '@/components/AppMenus';
 import { LogoMark } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import {
+  DropdownCheckboxItem,
   DropdownContent,
   DropdownItem,
   DropdownMenu,
@@ -47,10 +51,11 @@ import {
 import { Avatar, Badge, Popover, PopoverContent, PopoverTrigger, Switch } from '@/components/ui/misc';
 import { Tooltip } from '@/components/ui/tooltip';
 import { api } from '@/lib/api';
+import { useCompact } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { useEditor, useModel, usePeers, useSessionState } from '../session/hooks';
 import { useSim } from '../sim/simStore';
-import { useUI } from '../state/uiStore';
+import { notebookSplitShown, useUI } from '../state/uiStore';
 import { ShareDialog } from '../dialogs/ShareDialog';
 import { HistoryDialog } from '../dialogs/HistoryDialog';
 import { DimensionsDialog } from '../dialogs/DimensionsDialog';
@@ -62,13 +67,54 @@ import { exportDiagramPng, exportDiagramSvg, exportJson, exportMdl, exportResult
 import { localized, usePlugins } from '@/plugins/registry';
 import { useNotebookDoc } from '../notebook/hooks';
 
-type DialogName = 'share' | 'history' | 'dimensions' | 'shortcuts' | 'import' | 'functions' | null;
+type DialogName = 'share' | 'history' | 'dimensions' | 'shortcuts' | 'import' | 'functions' | 'simSettings' | null;
 
 export function TopBar() {
   const { t } = useTranslation();
   const { project, features } = useEditor();
   const [dialog, setDialog] = useState<DialogName>(null);
   const readOnly = useSessionState((s) => s.readOnly);
+  const compact = useCompact();
+
+  const dialogs = (
+    <>
+      {features.server && (
+        <>
+          <ShareDialog open={dialog === 'share'} onOpenChange={(o) => setDialog(o ? 'share' : null)} />
+          <HistoryDialog open={dialog === 'history'} onOpenChange={(o) => setDialog(o ? 'history' : null)} />
+        </>
+      )}
+      <DimensionsDialog open={dialog === 'dimensions'} onOpenChange={(o) => setDialog(o ? 'dimensions' : null)} />
+      <ShortcutsDialog open={dialog === 'shortcuts'} onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)} />
+      <ImportIntoDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} />
+      <FunctionsDialog open={dialog === 'functions'} onOpenChange={(o) => setDialog(o ? 'functions' : null)} />
+    </>
+  );
+
+  // a phone: the title, undo, run and one menu with everything else
+  if (compact) {
+    return (
+      <header className="flex h-12 shrink-0 items-center gap-0.5 border-b border-border bg-surface px-1.5">
+        {features.server && (
+          <Link to="/" className="shrink-0 rounded-lg p-1 hover:bg-surface-2" aria-label={t('nav.backToProjects')}>
+            <LogoMark className="size-6" />
+          </Link>
+        )}
+        <div className="flex min-w-0 flex-1 items-center">{features.server ? <ProjectTitle /> : <FileTitle name={project.name} />}</div>
+        {readOnly && <Badge tone="warning">{t('editor.viewOnly')}</Badge>}
+        {features.server && <ConnectionIndicator />}
+        {!readOnly && <UndoRedo compact />}
+        <DiagnosticsBadge compact />
+        <RunControls compact />
+        <MoreMenu onOpen={setDialog} readOnly={readOnly} projectName={project.name} history={features.server} compact />
+        <Dialog open={dialog === 'simSettings'} onOpenChange={(o) => setDialog(o ? 'simSettings' : null)} title={t('sim.settings')} size="sm">
+          <SimSettingsForm />
+          <AutoRunSwitch />
+        </Dialog>
+        {dialogs}
+      </header>
+    );
+  }
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
@@ -113,16 +159,7 @@ export function TopBar() {
         )
       )}
 
-      {features.server && (
-        <>
-          <ShareDialog open={dialog === 'share'} onOpenChange={(o) => setDialog(o ? 'share' : null)} />
-          <HistoryDialog open={dialog === 'history'} onOpenChange={(o) => setDialog(o ? 'history' : null)} />
-        </>
-      )}
-      <DimensionsDialog open={dialog === 'dimensions'} onOpenChange={(o) => setDialog(o ? 'dimensions' : null)} />
-      <ShortcutsDialog open={dialog === 'shortcuts'} onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)} />
-      <ImportIntoDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} />
-      <FunctionsDialog open={dialog === 'functions'} onOpenChange={(o) => setDialog(o ? 'functions' : null)} />
+      {dialogs}
     </header>
   );
 }
@@ -188,7 +225,7 @@ function ProjectTitle() {
             setEditing(false);
           }
         }}
-        className="h-8 w-56 rounded-md border border-primary bg-surface px-2 text-sm font-semibold outline-none"
+        className="h-8 w-56 max-w-full min-w-0 rounded-md border border-primary bg-surface px-2 text-sm font-semibold outline-none"
       />
     );
   }
@@ -230,7 +267,7 @@ function ConnectionIndicator() {
   );
 }
 
-function UndoRedo() {
+function UndoRedo({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { actions } = useEditor();
   const state = useSyncExternalStore(
@@ -240,12 +277,12 @@ function UndoRedo() {
   return (
     <div className="flex items-center">
       <Tooltip content={t('editor.undo')} shortcut="Ctrl Z" side="bottom">
-        <Button variant="ghost" size="icon-sm" disabled={!(state & 1)} onClick={() => actions.undo()} aria-label={t('editor.undo')}>
+        <Button variant="ghost" size={compact ? 'icon' : 'icon-sm'} disabled={!(state & 1)} onClick={() => actions.undo()} aria-label={t('editor.undo')}>
           <Undo2 />
         </Button>
       </Tooltip>
       <Tooltip content={t('editor.redo')} shortcut="Ctrl Shift Z" side="bottom">
-        <Button variant="ghost" size="icon-sm" disabled={!(state & 2)} onClick={() => actions.redo()} aria-label={t('editor.redo')}>
+        <Button variant="ghost" size={compact ? 'icon' : 'icon-sm'} disabled={!(state & 2)} onClick={() => actions.redo()} aria-label={t('editor.redo')}>
           <Redo2 />
         </Button>
       </Tooltip>
@@ -253,7 +290,7 @@ function UndoRedo() {
   );
 }
 
-function RunControls() {
+function RunControls({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { sim } = useEditor();
   const settings = useModel((m) => m.settings);
@@ -282,6 +319,17 @@ function RunControls() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [sim]);
+  const run = async () => {
+    if (await sim.compile()) await sim.run();
+    useUI.getState().set({ bottomOpen: true });
+  };
+  if (compact) {
+    return (
+      <Button variant={stale && !autoRun ? 'primary' : 'secondary'} size="icon" disabled={!compileOk} onClick={run} aria-label={t('sim.run')}>
+        {busy ? <Loader2 className="animate-spin" /> : <Play />}
+      </Button>
+    );
+  }
   return (
     <div className="flex items-center gap-1">
       <Tooltip content={compileOk || !compiledOnce ? t('sim.runHint', { ms: lastRunMs.toFixed(1) }) : t('sim.cannotRun')} side="bottom" shortcut="Ctrl Enter">
@@ -290,10 +338,7 @@ function RunControls() {
           size="sm"
           className="h-8"
           disabled={!compileOk}
-          onClick={async () => {
-            if (await sim.compile()) await sim.run();
-            useUI.getState().set({ bottomOpen: true });
-          }}
+          onClick={run}
         >
           {busy ? <Loader2 className="animate-spin" /> : <Play />}
           {t('sim.run')}
@@ -311,10 +356,7 @@ function RunControls() {
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[340px]">
           <SimSettingsForm />
-          <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-            <span className="text-xs text-fg-muted">{t('sim.autoRun')}</span>
-            <Switch checked={autoRun} onCheckedChange={(v) => useSim.setState({ autoRun: v })} />
-          </div>
+          <AutoRunSwitch />
         </PopoverContent>
       </Popover>
       <Tooltip content={t('sim.synthesimHint')} side="bottom">
@@ -322,10 +364,7 @@ function RunControls() {
           variant="ghost"
           size="sm"
           className={cn('h-8', synthesim && 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--fg))] hover:bg-warning-soft')}
-          onClick={() => {
-            sim.setSynthesim(!synthesim);
-            if (!synthesim) useUI.getState().set({ rightOpen: true, rightTab: 'synthesim', bottomOpen: true });
-          }}
+          onClick={() => toggleSynthesim(sim, synthesim)}
         >
           <Zap />
           <span className="hidden md:inline">SyntheSim</span>
@@ -335,19 +374,33 @@ function RunControls() {
   );
 }
 
-/** Opens the project's Python notebook (creating one on first use) or goes back to the diagram. */
-function PythonButton() {
+function toggleSynthesim(sim: ReturnType<typeof useEditor>['sim'], on: boolean) {
+  sim.setSynthesim(!on);
+  if (!on) useUI.getState().set({ rightOpen: true, rightTab: 'synthesim', bottomOpen: true });
+}
+
+function AutoRunSwitch() {
   const { t } = useTranslation();
+  const autoRun = useSim((s) => s.autoRun);
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+      <span className="text-xs text-fg-muted">{t('sim.autoRun')}</span>
+      <Switch checked={autoRun} onCheckedChange={(v) => useSim.setState({ autoRun: v })} />
+    </div>
+  );
+}
+
+/** Opens the project's Python notebook (creating one on first use), or goes back to the diagram. */
+function useNotebookToggle() {
   const { notebooks } = useEditor();
   const list = useNotebookDoc((s) => s.list);
   const notebookId = useUI((s) => s.notebookId);
-  const split = useUI((s) => s.notebookSplit);
   const readOnly = useSessionState((s) => s.readOnly);
   const last = useRef<string | null>(null);
   useEffect(() => {
     if (notebookId) last.current = notebookId;
   }, [notebookId]);
-  const open = () => {
+  const toggle = () => {
     if (notebookId) {
       useUI.getState().set({ notebookId: null });
       return;
@@ -355,6 +408,14 @@ function PythonButton() {
     const id = (last.current && list.some((n) => n.id === last.current) ? last.current : list[0]?.id) ?? notebooks.createNotebook();
     if (id) useUI.getState().set({ notebookId: id });
   };
+  return { open: !!notebookId, disabled: readOnly && !list.length, toggle };
+}
+
+function PythonButton() {
+  const { t } = useTranslation();
+  const notebookId = useUI((s) => s.notebookId);
+  const split = useUI((s) => notebookSplitShown(s));
+  const { disabled, toggle } = useNotebookToggle();
   return (
     <Tooltip content={notebookId && !split ? t('notebook.backToDiagram') : t('notebook.buttonHint')} side="bottom">
       <Button
@@ -362,8 +423,8 @@ function PythonButton() {
         size="sm"
         data-testid="python-button"
         className={cn('h-8', notebookId && 'bg-primary-soft text-primary hover:bg-primary-soft')}
-        disabled={readOnly && !list.length}
-        onClick={open}
+        disabled={disabled}
+        onClick={toggle}
       >
         <NotebookText />
         <span className="hidden md:inline">Python</span>
@@ -372,7 +433,7 @@ function PythonButton() {
   );
 }
 
-function DiagnosticsBadge() {
+function DiagnosticsBadge({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
   const diagnostics = useSim((s) => s.diagnostics);
   const compiledOnce = useSim((s) => s.compiledOnce);
@@ -381,6 +442,14 @@ function DiagnosticsBadge() {
   const warnings = diagnostics.filter((d) => d.severity === 'warning').length;
   if (!compiledOnce) return null;
   const open = () => useUI.getState().set({ rightOpen: true, rightTab: 'analysis' });
+  if (compact) {
+    if (!errors && !runError) return null;
+    return (
+      <button onClick={open} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-danger hover:bg-danger-soft" aria-label={errors ? t('diag.errors', { count: errors }) : t('diag.runtimeError')}>
+        <AlertTriangle className="size-4" />
+      </button>
+    );
+  }
   if (errors || runError) {
     return (
       <button onClick={open} className="flex h-8 items-center gap-1.5 rounded-lg bg-danger-soft px-2.5 text-xs font-medium text-danger hover:opacity-90">
@@ -444,11 +513,14 @@ function MoreMenu({
   readOnly,
   projectName,
   history,
+  compact,
 }: {
   onOpen: (d: DialogName) => void;
   readOnly: boolean;
   projectName: string;
   history: boolean;
+  /** a phone: the menu also has what the top bar has no room for */
+  compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const exporters = usePlugins().flatMap((p) => p.exporters ?? []);
@@ -471,6 +543,7 @@ function MoreMenu({
           </Button>
         </DropdownTrigger>
         <DropdownContent align="end" className="min-w-[240px]">
+          {compact && <CompactMenuItems onOpen={onOpen} />}
           <DropdownSub>
             <DropdownSubTrigger>
               <Download />
@@ -530,12 +603,75 @@ function MoreMenu({
             <BookOpen />
             {t('functions.title')}
           </DropdownItem>
-          <DropdownItem onSelect={() => onOpen('shortcuts')}>
-            <Keyboard />
-            {t('shortcuts.title')}
-          </DropdownItem>
+          {!compact && (
+            <DropdownItem onSelect={() => onOpen('shortcuts')}>
+              <Keyboard />
+              {t('shortcuts.title')}
+            </DropdownItem>
+          )}
+          {compact && <CompactAccountItems />}
         </DropdownContent>
       </DropdownMenu>
+    </>
+  );
+}
+
+/** What a phone's top bar has no room for: sharing, the notebooks and the simulation's settings. */
+function CompactMenuItems({ onOpen }: { onOpen: (d: DialogName) => void }) {
+  const { t } = useTranslation();
+  const { sim, features } = useEditor();
+  const synthesim = useSim((s) => s.synthesim);
+  const notebook = useNotebookToggle();
+  return (
+    <>
+      {features.server && (
+        <DropdownItem onSelect={() => onOpen('share')}>
+          <Share2 />
+          {t('share.button')}
+        </DropdownItem>
+      )}
+      {features.notebooks && (
+        <DropdownItem disabled={notebook.disabled} onSelect={notebook.toggle}>
+          <NotebookText />
+          {notebook.open ? t('notebook.backToDiagram') : 'Python'}
+        </DropdownItem>
+      )}
+      <DropdownSeparator />
+      <DropdownItem onSelect={() => onOpen('simSettings')}>
+        <Settings2 />
+        {t('sim.settings')}
+      </DropdownItem>
+      <DropdownCheckboxItem checked={synthesim} onSelect={() => toggleSynthesim(sim, synthesim)}>
+        SyntheSim
+      </DropdownCheckboxItem>
+      <DropdownSeparator />
+    </>
+  );
+}
+
+/** The account and appearance items of a phone's menu (the top bar has no room for their buttons). */
+function CompactAccountItems() {
+  const { t } = useTranslation();
+  const { features } = useEditor();
+  const navigate = useNavigate();
+  const { data: me } = useMe();
+  if (!features.server && !features.appearanceMenus) return null;
+  return (
+    <>
+      <DropdownSeparator />
+      {features.appearanceMenus && <AppearanceMenuItems user={features.server ? me : undefined} />}
+      {features.server && (
+        <>
+          <DropdownItem onSelect={() => navigate('/settings')}>
+            <UserCog />
+            {t('nav.accountSettings')}
+          </DropdownItem>
+          <DropdownItem onSelect={() => navigate('/')}>
+            <FolderOpen />
+            {t('nav.backToProjects')}
+          </DropdownItem>
+        </>
+      )}
     </>
   );
 }

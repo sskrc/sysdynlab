@@ -155,8 +155,9 @@ export const NotebookCell = memo(function NotebookCell({ nbId, cell, index, coun
               data-testid="run-cell"
               className="flex h-7 w-9 items-center justify-center rounded-md hover:bg-primary-soft hover:text-primary"
             >
-              <span className="group-hover/cell:hidden">{gutter}</span>
-              <Play className="hidden size-4 fill-current text-primary group-hover/cell:block" />
+              {/* a finger cannot hover: the selected cell shows its run button */}
+              <span className={cn('group-hover/cell:hidden', selected && 'pointer-coarse:hidden')}>{gutter}</span>
+              <Play className={cn('hidden size-4 fill-current text-primary group-hover/cell:block', selected && 'pointer-coarse:block')} />
             </button>
           </Tooltip>
         )}
@@ -270,7 +271,8 @@ export function InsertBar({ onInsert, always }: { onInsert: (type: 'code' | 'mar
   return (
     <div className={cn('group/insert relative flex h-4 items-center justify-center', always && 'h-10')}>
       <div className={cn('absolute inset-x-12 top-1/2 h-px bg-border opacity-0 group-hover/insert:opacity-100', always && 'opacity-0')} />
-      <div className={cn('relative z-[1] flex gap-1.5 opacity-0 transition-opacity group-hover/insert:opacity-100', always && 'opacity-100')}>
+      {/* without hover these would be invisible buttons between the cells: a finger uses the toolbar's instead */}
+      <div className={cn('relative z-[1] flex gap-1.5 opacity-0 transition-opacity group-hover/insert:opacity-100 pointer-coarse:hidden', always && 'opacity-100 pointer-coarse:flex')}>
         <button className="nb-insert" onClick={() => onInsert('code')} data-testid="insert-code">
           <Code2 className="size-3.5" />
           {t('notebook.code')}

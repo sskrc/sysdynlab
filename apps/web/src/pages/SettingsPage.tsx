@@ -55,7 +55,7 @@ export function SettingsPage() {
   return (
     <div className="flex min-h-full flex-col">
       <AppHeader user={me} />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-8">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <Link to="/" className="mb-4 inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
           <ArrowLeft className="size-4" />
           {t('nav.backToProjects')}

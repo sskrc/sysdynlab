@@ -24,7 +24,7 @@ export function InvitePage() {
     <div className="flex min-h-full flex-col">
       <AppHeader user={me ?? null} />
       <main className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 text-center shadow-card">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 text-center shadow-card sm:p-8">
           <MailOpen className="mx-auto size-10 text-primary" />
           <h1 className="mt-4 text-lg font-semibold">{t('invite.title')}</h1>
           <p className="mt-2 text-sm text-fg-muted">{t('invite.description')}</p>

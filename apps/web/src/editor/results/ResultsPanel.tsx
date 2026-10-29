@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, Popover, PopoverContent, PopoverTrigger, Switch } from '@/components/ui/misc';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
+import { useCompact } from '@/lib/media';
 import { cn, formatNumber, relativeTime, SERIES_COLORS } from '@/lib/utils';
 import { useEditor, useModel, useSessionState } from '../session/hooks';
 import { useSim, visibleRuns, type Run } from '../sim/simStore';
@@ -25,6 +26,7 @@ export function ResultsPanel() {
   const { t, i18n } = useTranslation();
   const tab = useUI((s) => s.bottomTab);
   const panels = usePlugins().flatMap((p) => p.resultPanels ?? []);
+  const compact = useCompact();
   return (
     <Tabs value={tab} onValueChange={(v) => useUI.getState().set({ bottomTab: v as BottomTab })} className="flex h-full flex-col">
       <div className="flex shrink-0 items-center justify-between border-b border-border px-2 py-1">
@@ -60,7 +62,7 @@ export function ResultsPanel() {
             </TabsTrigger>
           ))}
         </TabsList>
-        <RunStatus />
+        {!compact && <RunStatus />}
       </div>
       <div className="min-h-0 flex-1">
         <TabsContent value="graph" className="h-full">

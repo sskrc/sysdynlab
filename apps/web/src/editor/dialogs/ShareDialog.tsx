@@ -83,7 +83,7 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       <div className="space-y-6">
         {isOwner && (
           <form
-            className="flex gap-2"
+            className="flex flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (email.trim()) add.mutate();
@@ -95,7 +95,7 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('share.emailPlaceholder')}
-              className="flex-1"
+              className="min-w-48 flex-1"
             />
             <Select value={role} onValueChange={setRole} options={roleOptions} className="w-32" />
             <Button type="submit" variant="primary" disabled={!email.trim() || add.isPending}>
@@ -149,7 +149,7 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         {isOwner && (
           <section>
             <h3 className="mb-2 text-xs font-medium tracking-wide text-fg-subtle uppercase">{t('share.links')}</h3>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-fg-muted">{t('share.linkRole')}</span>
               <Select value={linkRole} onValueChange={setLinkRole} options={roleOptions} className="w-32" size="sm" />
               <Button variant="outline" size="sm" onClick={() => createInvite.mutate()} disabled={createInvite.isPending}>

@@ -83,7 +83,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)',
         }}
       />
-      <header className="relative flex items-center justify-between px-6 py-4">
+      <header className="relative flex items-center justify-between px-4 py-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-1">
           <LanguageMenu />
