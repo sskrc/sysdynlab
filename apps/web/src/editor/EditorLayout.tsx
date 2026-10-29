@@ -11,7 +11,7 @@ import { RightPanel } from './inspector/RightPanel';
 import { ResultsPanel } from './results/ResultsPanel';
 import { Onboarding } from './Onboarding';
 import { useNotebookDoc } from './notebook/hooks';
-import { useFeatures } from './session/hooks';
+import { useEditor, useFeatures } from './session/hooks';
 
 const NotebookView = lazy(() => import('./notebook/NotebookView'));
 
@@ -32,6 +32,11 @@ export function EditorLayout() {
   useEffect(() => {
     if (notebookId && !notebookExists) useUI.getState().set({ notebookId: null });
   }, [notebookId, notebookExists]);
+
+  const { session } = useEditor();
+  useEffect(() => {
+    session.setPresence({ layout: !notebook ? 'diagram' : split ? 'split' : 'notebook' });
+  }, [session, notebook, split]);
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-bg">

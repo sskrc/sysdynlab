@@ -110,7 +110,7 @@ document as a field-level patch (`diffModels` / `applyModelPatch`). When adding 
 ## 5. Scripts and AI assistants: REST API, MCP, Agent Skill, Python
 
 Everything the UI does is available over HTTP (`docs/ARCHITECTURE.md`). Create a personal
-API token in *Account settings ▸ API tokens* and send it as a Bearer token (no cookies or
+API token in *Account settings ▸ AI assistants & scripts* and send it as a Bearer token (no cookies or
 CSRF headers needed). A **read-only** token can read and simulate projects but not change
 them. Tokens act with the permissions of their owner, can be revoked at any time, and
 cannot create other tokens (that requires a browser session).
@@ -164,11 +164,15 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' $API/
 ### AI assistants (MCP)
 
 The server is a [Model Context Protocol](https://modelcontextprotocol.io) server at `/api/mcp`
-(Streamable HTTP, stateless), authenticated with the API token. AI assistants get tools to list and create
-projects, read models (`get_model`), edit them with the operations above (`edit_model`), simulate, analyse
-feedback loops, export `.mdl`, look up functions, manage snapshots, and read and write notebook cells. The
-server's instructions teach the assistant the modeling conventions. Read-only tokens only see the reading tools.
-*Account settings ▸ AI assistants & scripts* shows ready-made configurations, e.g.:
+(Streamable HTTP, stateless), authenticated with the API token. AI assistants get tools to see what the user has open
+(`get_current_context`: project, view or notebook, selected variables), list and create projects, read models
+(`get_model`), edit them with the operations above (`edit_model`), simulate, analyse feedback loops, export
+`.mdl`, look up functions, manage snapshots, and read and write notebook cells. Without a `project` the tools use
+the project the user has open, and new variables go into the view the user is looking at, so "this model" means
+what the user sees. The server's instructions teach the assistant this and the modeling conventions. Read-only tokens only see the reading tools.
+In *Account settings ▸ AI assistants & scripts* you first create a token; the page then shows ready-made
+commands and configuration files (to copy or download) and the skill and Python client to download, all with that
+token in them, e.g.:
 
 ```bash
 # Claude Code
@@ -197,7 +201,9 @@ The tools live in `apps/server/src/mcp/tools.ts`; a new tool is one `server.tool
 for agents that run commands (unzip into `~/.claude/skills/` for Claude Code): `SKILL.md` with the workflow and
 modeling guide, `reference/operations.md` and `reference/functions.md` (generated from the code), and
 `scripts/webvensim.py`. That script — also at `GET /api/integrations/webvensim.py` — is a Python client without
-dependencies, usable as a command line tool and as a library:
+dependencies, usable as a command line tool and as a library. The `GET` downloads contain no token; `POST` with
+`{"token": "wvt_..."}` (browser session, one of your own tokens) writes it into the script (`DEFAULT_TOKEN`), so that
+it works without further setup — this is what the settings page downloads. `WEBVENSIM_TOKEN` / `--token` override it:
 
 ```bash
 export WEBVENSIM_URL=https://webvensim.example.org WEBVENSIM_TOKEN=wvt_...
@@ -226,13 +232,15 @@ open window the run fails with `409 no_browser` (the message contains the editor
 |---|---|---|
 | GET | `/api/projects/:id/notebooks` | notebooks `{ id, name, cells }` |
 | GET | `/api/projects/:id/notebooks/:nb` | cells with source and the text of the last outputs (`:nb` = id or name) |
-| POST | `/api/projects/:id/notebooks/:nb/cells` | `{ cells: [{ type?, source }], after?, run?, timeoutSeconds? }` — creates the notebook if needed |
+| POST | `/api/projects/:id/notebooks/:nb/cells` | `{ cells: [{ type?, source }], after?, run?, timeoutSeconds?, create? }` — creates the notebook if needed (unless `create: false`) |
 | PATCH / DELETE | `/api/projects/:id/notebooks/:nb/cells/:cellId` | `{ source }` / delete |
 | POST | `/api/projects/:id/notebooks/:nb/run` | `{ cellIds?, timeoutSeconds? }` → `{ status: 'done' \| 'timeout', cells: [{ id, ran, ok, executionCount, output, images: [{ mimeType, data }] }] }` |
 
-MCP: `add_notebook_cells` (with `run: true`), `run_notebook_cells`, `update_notebook_cell`, `read_notebook`;
-plots come back as image content, so the assistant sees them. Script: `webvensim.py add-cell <project>
-<notebook> --file cell.py --run`, `webvensim.py run <project> <notebook>` (plots are saved as PNG files).
+MCP: `add_notebook_cells` (with `run: true`; a new notebook only with `create: true`), `run_notebook_cells`,
+`update_notebook_cell`, `read_notebook` (by default the notebook the user has open); plots come back as image
+content, so the assistant sees them. Script: `webvensim.py add-cell <project> <notebook> --file cell.py --run`
+(`--new` creates the notebook), `webvensim.py run <project> <notebook>` (plots are saved as PNG files); `.` as
+project or notebook means the one the user has open (`webvensim.py context` shows it).
 The default wait is 60 s (the first run starts Python, which can take longer: raise `timeoutSeconds`, and
 the timeouts of a reverse proxy in front of WebVensim, for long runs).
 
@@ -252,9 +260,9 @@ In a project's Python notebooks no token is needed: `import webvensim as wv` edi
 > 日本語: API トークン（読み取り専用も可）で REST API を使えます。`POST /api/projects/:id/edit` に
 > 「操作」のリストを送るとモデルを編集でき（変数名で指定、全件成功か全件失敗、図の配置と矢印は自動）、
 > 結果としてモデルの診断が返ります。AI アシスタントは `/api/mcp`（MCP サーバー）に接続でき、設定例は
-> 「アカウント設定 ▸ AI アシスタント・スクリプト連携」にあります。コマンドを実行できるエージェント向けには
-> Agent Skill（`/api/integrations/skill.zip`）、Python スクリプト向けには依存なしのクライアント
-> （`/api/integrations/webvensim.py`）を配布しています。ノートブックの `wv.add_stock()` や `wv.edit()` では
+> 「アカウント設定 ▸ AI アシスタント・スクリプト連携」にあります。そこで先にトークンを作ると、コマンド・設定ファイル・
+> Agent Skill（`/api/integrations/skill.zip`）・依存なしの Python クライアント（`/api/integrations/webvensim.py`）が
+> そのトークン入りで表示・ダウンロードでき、追加の設定なしで使えます。ノートブックの `wv.add_stock()` や `wv.edit()` では
 > トークン不要で開いているモデルを直接編集できます（Ctrl+Z で元に戻せます）。AI やスクリプトからノートブックの
 > セルを追加・実行することもでき、実行はそのユーザーがプロジェクトを開いているブラウザで行われ、出力とグラフが返ります。
 

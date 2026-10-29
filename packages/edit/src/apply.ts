@@ -83,6 +83,8 @@ export interface ApplyOptions extends EditOptions {
   /** measures stocks for clouds placed by deletions (the editor passes its own) */
   shapeOf?: ShapeOf;
   maxOps?: number;
+  /** view (id) for operations that name none, e.g. the one the user is looking at; default: the first view */
+  defaultView?: string;
 }
 
 const MAX_OPS = 2000;
@@ -165,6 +167,7 @@ class Draft {
   constructor(
     model: Model,
     private readonly shapeOf: ShapeOf,
+    private readonly defaultView?: string,
   ) {
     this.m = structuredClone(model);
     for (const coll of ENTITY_COLLECTIONS) (this.m as unknown as Record<string, object>)[coll] ??= {};
@@ -187,10 +190,17 @@ class Draft {
     return sortedViews(this.m);
   }
 
-  /** The view by name or id; the first view by default (created when the model has none). */
+  /** The default view, if it (still) exists. */
+  private defaultViewId(): string | undefined {
+    return this.defaultView && this.m.views[this.defaultView] ? this.defaultView : undefined;
+  }
+
+  /** The view by name or id; the default (or else the first) view without one (created when the model has none). */
   findView(ref?: string): View {
     const views = this.views();
     if (ref === undefined) {
+      const preferred = this.defaultViewId();
+      if (preferred) return this.m.views[preferred]!;
       if (views.length) return views[0]!;
       const v: View = { id: newId('v'), name: 'View 1', order: 0 };
       this.m.views[v.id] = v;
@@ -319,7 +329,10 @@ class Draft {
     let view: View;
     if (kind === 'flow') {
       const pick = (ref: string | null | undefined) => (ref ? this.elementsOf(this.findVar(ref, 'stock').id) : []);
-      const hint = op.view ? undefined : (pick(op.from)[0] ?? pick(op.to)[0])?.view;
+      // the default view when the stocks are drawn there, else where they are
+      const preferred = this.defaultViewId();
+      const inPreferred = !!preferred && [op.from, op.to].every((ref) => !ref || pick(ref).some((e) => e.view === preferred));
+      const hint = op.view ? undefined : inPreferred ? preferred : (pick(op.from)[0] ?? pick(op.to)[0])?.view;
       view = op.view ? this.findView(op.view) : hint ? this.m.views[hint]! : this.findView();
       const from = op.from ? this.stockElement(op.from, view.id, 'from') : null;
       const to = op.to ? this.stockElement(op.to, view.id, 'to') : null;
@@ -441,7 +454,7 @@ class Draft {
     const to = this.findVar(op.to);
     if (from.id === to.id) throw new Error('A variable cannot be linked to itself');
     const targets = this.elementsOf(to.id, op.view ? this.findView(op.view).id : undefined).filter((e) => e.type !== 'cloud');
-    const target = targets[0];
+    const target = targets.find((e) => e.view === this.defaultViewId()) ?? targets[0];
     if (!target) throw new Error(`"${to.name}" is not drawn${op.view ? ` in view "${op.view}"` : ''}`);
     this.explicitLinks.add(`${from.id}>${to.id}`);
     const { connector, created, aliasId } = this.ensureLink(from.id, target, true);
@@ -500,7 +513,7 @@ class Draft {
   moveVariable(op: OpOf<'moveVariable'>): OpResult {
     const v = this.findVar(op.name);
     const els = this.elementsOf(v.id, op.view ? this.findView(op.view).id : undefined).filter((e) => e.type !== 'cloud');
-    const el = els[0];
+    const el = els.find((e) => e.view === this.defaultViewId()) ?? els[0];
     if (!el) throw new Error(`"${v.name}" is not drawn${op.view ? ` in view "${op.view}"` : ''}`);
     this.move(el, op.x, op.y);
     return { op: 'moveVariable', name: v.name, varId: v.id };
@@ -709,7 +722,7 @@ export function applyOps(model: Model, ops: unknown, options: ApplyOptions = {})
   const opts = editOptionsSchema.safeParse({ links: options.links });
   if (!opts.success) throw new EditError('links must be "sync", "add" or "none"');
   const parsed = parseOps(ops, options.maxOps);
-  const d = new Draft(model, options.shapeOf ?? defaultShapeOf);
+  const d = new Draft(model, options.shapeOf ?? defaultShapeOf, options.defaultView);
   const results: OpResult[] = [];
   parsed.forEach((op, i) => {
     try {

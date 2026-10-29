@@ -101,7 +101,7 @@ export function sessionProof(): string {
   return m ? decodeURIComponent(m[1]) : '';
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = { 'X-WV-CSRF': sessionProof() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(`/api${path}`, {
@@ -124,6 +124,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     throw new ApiError(res.status, code, message);
   }
+  return res;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await send(method, path, body);
   if (res.status === 204) return undefined as T;
   const ct = res.headers.get('content-type') ?? '';
   return (ct.includes('application/json') ? res.json() : res.text()) as Promise<T>;
@@ -134,6 +139,8 @@ export const api = {
   post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  /** a file the server generates from `body` */
+  postFile: (path: string, body: unknown) => send('POST', path, body).then((r) => r.blob()),
 
   authConfig: () => api.get<AuthConfig>('/auth/config'),
   me: () => api.get<{ user: User }>('/auth/me').then((r) => r.user),

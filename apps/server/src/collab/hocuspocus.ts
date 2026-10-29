@@ -9,6 +9,7 @@ import type { Db } from '../db';
 import { projects, users, type Role } from '../db/schema';
 import { signToken, verifyToken } from '../lib/crypto';
 import { getRole } from '../projects/access';
+import { PresenceTracker, type WindowState } from './presence';
 
 export const COLLAB_PATH = '/collab';
 const TOKEN_TTL_S = 10 * 60;
@@ -33,6 +34,12 @@ export type CollabNotice =
    * because clients can broadcast stateless messages to each other.
    */
   | { type: 'notebook-run'; requestId: string };
+
+/** An editor window of a user: what it shows (see ./presence.ts). */
+export interface OpenWindow extends WindowState {
+  projectId: string;
+  role: Role;
+}
 
 /** Context attached to each Hocuspocus connection (available in hooks as `context`). */
 export interface CollabContext {
@@ -69,6 +76,8 @@ export interface Collab {
   notify(projectId: string, notice: CollabNotice): void;
   /** Sends a notice to the given user's editors of the project (not to viewers' read-only connections). Returns how many got it. */
   notifyUser(projectId: string, userId: string, notice: CollabNotice): number;
+  /** The editor windows the user has open (in all projects, or in one), most recently used first. */
+  openWindows(userId: string, projectId?: string): OpenWindow[];
   /** Disconnects everybody from a (deleted) project. */
   closeProject(projectId: string): void;
   close(): Promise<void>;
@@ -90,6 +99,7 @@ export function createCollab(db: Db, config: Config, log: Logger, hooks: CollabH
   }
 
   let closing = false;
+  const presence = new PresenceTracker();
 
   const hocuspocus = new Hocuspocus({
     name: 'webvensim',
@@ -118,6 +128,10 @@ export function createCollab(db: Db, config: Config, log: Logger, hooks: CollabH
       const state = await loadState(documentName);
       if (!state) throw new Error(`Project ${documentName} not found`);
       Y.applyUpdate(document, state);
+    },
+
+    async afterLoadDocument({ document }) {
+      presence.watch(document);
     },
 
     async onStoreDocument({ document, documentName }) {
@@ -206,6 +220,20 @@ export function createCollab(db: Db, config: Config, log: Logger, hooks: CollabH
         n++;
       }
       return n;
+    },
+
+    openWindows(userId, projectId) {
+      const one = projectId ? hocuspocus.documents.get(projectId) : undefined;
+      const docs = projectId ? (one ? [one] : []) : [...hocuspocus.documents.values()];
+      const out: OpenWindow[] = [];
+      for (const doc of docs) {
+        for (const conn of doc.getConnections()) {
+          const ctx = conn.context as Partial<CollabContext> | undefined;
+          if (ctx?.user?.id !== userId || !ctx.role) continue;
+          for (const w of presence.windows(doc, conn.webSocket)) out.push({ ...w, projectId: doc.name, role: ctx.role });
+        }
+      }
+      return out.sort((a, b) => b.activeAt - a.activeAt);
     },
 
     closeProject(projectId) {

@@ -15,6 +15,8 @@ const addBody = z.object({
   after: z.string().max(100).optional(),
   /** run the new code cells right away (in the user's browser) */
   run: z.boolean().optional(),
+  /** create the notebook when there is none of that name (default: true) */
+  create: z.boolean().optional(),
   timeoutSeconds,
 });
 const changeBody = z.object({ source: z.string().max(200_000) });
@@ -53,13 +55,13 @@ export function registerNotebookRoutes(app: FastifyInstance, ctx: AppContext) {
     return readProjectNotebook(ctx, id, req.params.nb);
   });
 
-  /** Adds cells (a notebook of that name is created when there is none); `run` also runs them. */
+  /** Adds cells (a notebook of that name is created when there is none, unless `create` is false); `run` also runs them. */
   app.post<P>('/api/projects/:id/notebooks/:nb/cells', async (req) => {
     const user = requireUser(req);
     const id = parseUuid(req.params.id, 'project_not_found');
     await requireRole(db, id, user.id, 'editor');
     const body = parseBody(addBody, req.body);
-    const added = await addCells(ctx, id, req.params.nb, body.cells, body.after);
+    const added = await addCells(ctx, id, req.params.nb, body.cells, body.after, body.create ?? true);
     if (!body.run) return added;
     const code = added.cellIds.filter((_, i) => (body.cells[i]!.type ?? 'code') === 'code');
     const run = code.length ? await runCells(ctx, user.id, id, added.notebook, code, (body.timeoutSeconds ?? DEFAULT_RUN_TIMEOUT_S) * 1000) : null;

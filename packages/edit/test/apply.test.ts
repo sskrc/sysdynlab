@@ -237,6 +237,31 @@ describe('applyOps', () => {
     expect(yDocToModel(a).variables[id]).toMatchObject({ equation: '9', units: 'Week' });
   });
 
+  it('draws in the default view (the one the user looks at) unless told otherwise', () => {
+    const base = build([...SIR, { op: 'addView', name: 'Policy' }]).model;
+    const policy = Object.values(base.views).find((v) => v.name === 'Policy')!.id;
+    const first = elementOf(base, 'Susceptible').view;
+    const { model, results } = applyOps(
+      base,
+      [
+        { op: 'addVariable', name: 'vaccine stock', kind: 'stock', initial: '0' },
+        { op: 'addVariable', name: 'deliveries', to: 'vaccine stock', equation: '1' },
+        // its stocks are drawn in the first view only: the pipe goes there
+        { op: 'addVariable', name: 'vaccination', from: 'Susceptible', to: 'Recovered', equation: '0' },
+        { op: 'addVariable', name: 'note', view: 'View 1' },
+        { op: 'addLink', from: 'vaccine stock', to: 'vaccination' },
+      ],
+      { defaultView: policy },
+    );
+    expect(results.map((r) => r.viewId)).toEqual([policy, policy, first, first, undefined]);
+    // the arrow ends at the flow's only element, an alias of the stock brings it to the first view
+    expect(arrows(model)).toContain('vaccine stock -> vaccination');
+    // a default view that is gone (deleted in the same batch, or never existed) falls back to the first view
+    const gone = applyOps(base, [{ op: 'deleteView', view: 'Policy' }, { op: 'addVariable', name: 'x', equation: '1' }], { defaultView: policy });
+    expect(gone.results[1]!.viewId).toBe(first);
+    expect(applyOps(base, [{ op: 'addVariable', name: 'x', equation: '1' }], { defaultView: 'v-nope' }).results[0]!.viewId).toBe(first);
+  });
+
   it('describes models for scripts and assistants', () => {
     const s = describeModel(build().model);
     expect(s.variables.map((v) => v.name).slice(0, 3)).toEqual(['Infected', 'Recovered', 'Susceptible']);

@@ -56,6 +56,53 @@ describe('integration downloads', () => {
     expect(py.body).toContain('DEFAULT_URL = "http://localhost:5173"');
   });
 
+  it('writes one of the user’s tokens into the downloads, for the browser session only', async () => {
+    const py = await as(server.app, alice).post('/api/integrations/webvensim.py', { token });
+    expect(py.statusCode).toBe(200);
+    expect(py.headers['cache-control']).toBe('no-store');
+    expect(py.body).toContain(`DEFAULT_TOKEN = "${token}"`);
+    expect((await server.app.inject({ method: 'GET', url: '/api/integrations/webvensim.py' })).body).toContain('DEFAULT_TOKEN = ""');
+
+    const bob = await registerUser(server.app, 'Bob');
+    const bobs = (await as(server.app, bob).post('/api/users/me/tokens', { name: 'b' })).json().token as string;
+    for (const [user, t, status] of [
+      [null, token, 401],
+      [alice, bobs, 404], // somebody else's token
+      [alice, `${token.slice(0, -1)}x`, 404],
+      [alice, 'wvt_"; import os; "', 404],
+    ] as const) {
+      expect((await as(server.app, user).post('/api/integrations/skill.zip', { token: t })).statusCode).toBe(status);
+    }
+    // a token cannot hand out tokens
+    const viaToken = await server.app.inject({ method: 'POST', url: '/api/integrations/webvensim.py', headers: { authorization: `Bearer ${token}` }, payload: { token } });
+    expect(viaToken.statusCode).toBe(403);
+  });
+
+  it.skipIf(!hasPython())('the skill downloaded with a token works without any setup', async () => {
+    const readOnly = (await as(server.app, alice).post('/api/users/me/tokens', { name: 'reader', readOnly: true })).json().token as string;
+    for (const [t, ro] of [
+      [token, false],
+      [readOnly, true],
+    ] as const) {
+      const res = await as(server.app, alice).post('/api/integrations/skill.zip', { token: t });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toBe('application/zip');
+      const out = join(dir, ro ? 'with-reader' : 'with-token');
+      writeFileSync(`${out}.zip`, res.rawPayload);
+      await run('python3', ['-m', 'zipfile', '-e', `${out}.zip`, out]);
+      const skill = readFileSync(join(out, 'webvensim/SKILL.md'), 'utf8');
+      expect(skill).toContain('contains the user\'s API token');
+      expect(skill).not.toContain(t); // the model reads SKILL.md: the token stays in the script
+      expect(skill.includes('The token is read-only')).toBe(ro);
+      // no WEBVENSIM_TOKEN and no token file: the script uses its own
+      const env = { ...process.env, WEBVENSIM_URL: base, HOME: out };
+      delete (env as Record<string, string | undefined>).WEBVENSIM_TOKEN;
+      const projects = await run('python3', [join(out, 'webvensim/scripts/webvensim.py'), 'create', ro ? 'Read only' : 'Set up'], { env }).catch((e) => e);
+      if (ro) expect(projects.stderr).toContain('read-only');
+      else expect(projects.stdout).toMatch(/^[0-9a-f-]{36}\n/);
+    }
+  });
+
   it.skipIf(!hasPython())('unpacks into a valid skill whose script drives the API', async () => {
     // extracting with Python's zipfile also verifies the checksums
     await run('python3', ['-m', 'zipfile', '-e', join(dir, 'skill.zip'), dir]);

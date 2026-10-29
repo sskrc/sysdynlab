@@ -75,12 +75,14 @@ function editError(e: unknown): never {
  * Applies editing operations to a project's model. All operations are applied
  * in one transaction (collaborators see the change at once, as one update) or
  * none is. A snapshot of the previous state is kept (see autoSnapshot).
+ * Operations that name no view use the one the user is looking at in the editor.
  */
 export async function editProject(ctx: ModelCtx, user: UserRow, projectId: string, req: EditRequest, via: ApiVia): Promise<EditResponse> {
+  const options = { links: req.links, defaultView: ctx.collab.openWindows(user.id, projectId)[0]?.view ?? undefined };
   if (req.dryRun) {
     let res;
     try {
-      res = applyOps(await currentModel(ctx, projectId), req.ops, { links: req.links });
+      res = applyOps(await currentModel(ctx, projectId), req.ops, options);
     } catch (e) {
       editError(e);
     }
@@ -96,7 +98,7 @@ export async function editProject(ctx: ModelCtx, user: UserRow, projectId: strin
   try {
     await ctx.collab.mutate(projectId, (doc) => {
       // computed from the document itself, so that nothing changes between reading and writing
-      res = applyOps(yDocToModel(doc), req.ops, { links: req.links });
+      res = applyOps(yDocToModel(doc), req.ops, options);
       if (res.changed) doc.transact(() => applyModelPatch(doc, res!.patch), API_ORIGIN);
     });
   } catch (e) {

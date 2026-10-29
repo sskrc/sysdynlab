@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, Copy, KeyRound, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, KeyRound, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -8,7 +8,7 @@ import { useAuthConfig, useMe } from '@/auth/auth';
 import { AppHeader } from '@/components/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
-import { Avatar, Badge, SegmentedControl, Switch } from '@/components/ui/misc';
+import { Avatar, Badge, SegmentedControl } from '@/components/ui/misc';
 import { ApiError, api } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 import { LANGUAGES } from '@/i18n';
@@ -27,8 +27,6 @@ export function SettingsPage() {
   const [color, setColor] = useState(me?.color ?? COLORS[0]);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  /** a token created on this page (shown once, and filled into the AI snippets) */
-  const [createdToken, setCreatedToken] = useState<string | null>(null);
 
   const saveProfile = useMutation({
     mutationFn: () => api.updateMe({ name: name.trim(), color }),
@@ -149,29 +147,18 @@ export function SettingsPage() {
             </Button>
           </div>
         </section>
-        <ApiTokensSection created={createdToken} onCreated={setCreatedToken} />
-        <AiIntegrationSection token={createdToken} />
+        <AiIntegrationSection />
+        <ApiTokensSection />
       </main>
     </div>
   );
 }
 
-function ApiTokensSection({ created, onCreated }: { created: string | null; onCreated: (token: string) => void }) {
+/** The user's API tokens (created in the AI section), to see where they are used and delete them. */
+function ApiTokensSection() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const tokens = useQuery({ queryKey: ['api-tokens'], queryFn: api.apiTokens });
-  const [name, setName] = useState('');
-  const [readOnly, setReadOnly] = useState(false);
-  const create = useMutation({
-    mutationFn: () => api.createApiToken(name.trim(), { readOnly }),
-    onSuccess: (r) => {
-      onCreated(r.token);
-      setName('');
-      setReadOnly(false);
-      void qc.invalidateQueries({ queryKey: ['api-tokens'] });
-    },
-    onError: (e) => toast.error(e instanceof ApiError ? t(`errors.${e.code}`, { defaultValue: e.message }) : String(e)),
-  });
   const remove = useMutation({
     mutationFn: (id: string) => api.deleteApiToken(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['api-tokens'] }),
@@ -181,41 +168,6 @@ function ApiTokensSection({ created, onCreated }: { created: string | null; onCr
     <section className="mt-6 rounded-2xl border border-border bg-surface p-6 shadow-card">
       <h2 className="font-semibold">{t('settings.apiTokens')}</h2>
       <p className="mt-1 text-sm text-fg-muted">{t('settings.apiTokensHint')}</p>
-      <form
-        className="mt-4 flex flex-wrap items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) create.mutate();
-        }}
-      >
-        <Input className="min-w-48 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('settings.tokenName')} />
-        <label className="flex items-center gap-2 text-sm" title={t('settings.readOnlyTokenHint')}>
-          <Switch checked={readOnly} onCheckedChange={setReadOnly} aria-label={t('settings.readOnlyToken')} />
-          {t('settings.readOnlyToken')}
-        </label>
-        <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>
-          <KeyRound />
-          {t('settings.createToken')}
-        </Button>
-      </form>
-      {created && (
-        <div className="mt-3 rounded-lg border border-warning bg-warning-soft p-3 text-sm">
-          <div className="font-medium">{t('settings.tokenCreated')}</div>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-xs">{created}</code>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                void navigator.clipboard?.writeText(created);
-                toast.success(t('settings.copied'));
-              }}
-            >
-              <Copy />
-            </Button>
-          </div>
-        </div>
-      )}
       {!!tokens.data?.length && (
         <div className="mt-4 divide-y divide-border rounded-xl border border-border">
           {tokens.data.map((tok) => (

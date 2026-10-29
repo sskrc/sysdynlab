@@ -152,9 +152,13 @@ describe('MCP with the official SDK client', () => {
       const fns = await call(client, 'list_functions', { category: 'delay' });
       expect((fns.functions as { name: string }[]).map((f) => f.name)).toContain('DELAY FIXED');
 
+      const missing = (await client.callTool({ name: 'add_notebook_cells', arguments: { project, notebook: 'Analysis', cells: [{ source: '1' }] } })) as ToolResult;
+      expect(missing.isError).toBe(true);
+      expect(missing.content[0]!.text).toContain('Set create to true');
       const nb = await call(client, 'add_notebook_cells', {
         project,
         notebook: 'Analysis',
+        create: true,
         cells: [{ type: 'markdown', source: '# Bathtub' }, { source: 'import webvensim as wv\nwv.simulate()' }],
       });
       expect(nb.created).toBe(true);

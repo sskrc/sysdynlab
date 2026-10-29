@@ -17,6 +17,13 @@ export interface PeerState {
   slider?: string | null;
   /** notebook open in the main area */
   notebook?: string | null;
+  /** what the main area shows: the diagram (`view`), the notebook, or both side by side */
+  layout?: 'diagram' | 'notebook' | 'split';
+  /**
+   * when this window was last used (focus, click, key; ms since epoch): the server tells the
+   * user's AI assistants which project and sheet they have in front of them
+   */
+  activeAt?: number;
   /** notebook cell this user's kernel is running */
   nbRun?: string | null;
   /** text selection in a notebook cell (Yjs relative positions, see notebook/CellEditor) */
@@ -42,6 +49,8 @@ export type SessionUser = Pick<User, 'id' | 'name' | 'email' | 'color' | 'avatar
 
 type Awareness = NonNullable<HocuspocusProvider['awareness']>;
 
+const ACTIVITY_THROTTLE_MS = 2000;
+
 /**
  * Everything that belongs to one open model: the shared document, its model snapshot, the
  * connection state and the presence of others. The editor only talks to this; where the
@@ -60,6 +69,9 @@ export abstract class EditorSession {
   private listeners = new Set<() => void>();
   private noticeListeners = new Set<(n: CollabNotice) => void>();
   private peersCache: Peer[] = [];
+  /** our presence as we publish it (the copy in the awareness can be overwritten by other clients) */
+  private presence: PeerState | null = null;
+  private stopActivity: (() => void) | null = null;
 
   protected constructor(
     readonly projectId: string,
@@ -78,13 +90,36 @@ export abstract class EditorSession {
     const awareness = this.awareness;
     if (!awareness) return;
     const user = this.user;
-    awareness.setLocalState({
+    this.presence = {
       user: { id: user.id, name: user.name || user.email, color: user.color, avatarUrl: user.avatarUrl },
-    } satisfies PeerState);
+      activeAt: Date.now(),
+    };
+    awareness.setLocalState(this.presence);
+    // Awareness updates are relayed between clients unchecked: when another client sends a state
+    // for this window, ours is published again (with a newer clock) instead of being adopted
+    awareness.on('update', ({ updated }: { updated: number[] }, origin: unknown) => {
+      if (origin !== 'local' && updated.includes(awareness.clientID) && this.presence) awareness.setLocalState(this.presence);
+    });
     awareness.on('change', () => {
       this.peersCache = this.computePeers();
       this.emit();
     });
+    this.stopActivity = this.trackActivity();
+  }
+
+  /** Publishes when the user uses this window (at most every few seconds). */
+  private trackActivity(): () => void {
+    let last = Date.now();
+    const used = () => {
+      if (document.visibilityState === 'hidden' || Date.now() - last < ACTIVITY_THROTTLE_MS) return;
+      last = Date.now();
+      this.setPresence({ activeAt: last });
+    };
+    const events = ['focus', 'pointerdown', 'keydown', 'visibilitychange'] as const;
+    for (const e of events) window.addEventListener(e, used, true);
+    return () => {
+      for (const e of events) window.removeEventListener(e, used, true);
+    };
   }
 
   private computePeers(): Peer[] {
@@ -105,9 +140,9 @@ export abstract class EditorSession {
 
   setPresence(patch: Partial<PeerState>): void {
     const aw = this.awareness;
-    if (!aw) return;
-    const cur = (aw.getLocalState() ?? {}) as PeerState;
-    aw.setLocalState({ ...cur, ...patch });
+    if (!aw || !this.presence) return;
+    this.presence = { ...this.presence, ...patch };
+    aw.setLocalState(this.presence);
   }
 
   /** Server notices, e.g. that the project was renamed. */
@@ -134,6 +169,7 @@ export abstract class EditorSession {
   }
 
   destroy(): void {
+    this.stopActivity?.();
     this.store.destroy();
     this.doc.destroy();
     this.listeners.clear();

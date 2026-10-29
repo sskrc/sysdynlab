@@ -20,7 +20,8 @@ export interface KernelContext {
   model?: Model;
   /** current WebVensim run (null: none) */
   results?: { time: Float64Array; series: Record<string, Float64Array>; error?: string } | null;
-  info?: { projectName: string; readOnly: boolean };
+  /** `viewId`: the view the user is looking at (new variables are drawn there) */
+  info?: { projectName: string; readOnly: boolean; viewId?: string | null };
 }
 
 /** Output message of a running cell (nbformat outputs plus display updates). */

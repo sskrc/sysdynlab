@@ -2,7 +2,8 @@
  * `webvensim.py`: a dependency-free Python client of the REST API, usable as a
  * library (`from webvensim import Client`) and as a command line tool. It is
  * part of the Agent Skill (./skill.ts) and can be downloaded on its own.
- * `__WEBVENSIM_URL__` is replaced with the server's public URL.
+ * `__WEBVENSIM_URL__` is replaced with the server's public URL and
+ * `__WEBVENSIM_TOKEN__` with the user's API token (or nothing).
  */
 export const PYTHON_CLIENT = String.raw`#!/usr/bin/env python3
 """
@@ -19,15 +20,19 @@ Library:
     run = wv.simulate(pid)                          # {"time": [...], "series": {...}}
 
 Command line (python3 webvensim.py --help):
-    projects | create | summary | model | edit | simulate | export | import | snapshots | snapshot | restore
+    context | projects | create | summary | model | edit | simulate | export | import | snapshots | snapshot | restore
     notebooks | notebook | add-cell | set-cell | run
+
+A project given as "." is the one the user has open in WebVensim (see context), a
+notebook given as "." the notebook they have open there.
 
 Notebook cells run in the browser of the user (where WebVensim runs Python), so for
 add-cell --run / run the project must be open there with the same account.
 
-The API token comes from --token, the WEBVENSIM_TOKEN environment variable, or
-the file ~/.config/webvensim/token. Create tokens in WebVensim under
-Account settings > API tokens.
+The API token comes from --token, the WEBVENSIM_TOKEN environment variable, the
+token this file was downloaded with (DEFAULT_TOKEN; keep the file private then),
+or the file ~/.config/webvensim/token. Create tokens in WebVensim under
+Account settings > AI assistants & scripts.
 """
 
 import argparse
@@ -42,6 +47,7 @@ import urllib.parse
 import urllib.request
 
 DEFAULT_URL = "__WEBVENSIM_URL__"
+DEFAULT_TOKEN = "__WEBVENSIM_TOKEN__"
 TOKEN_FILE = os.path.join(os.path.expanduser("~"), ".config", "webvensim", "token")
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
@@ -69,11 +75,11 @@ def _read_token_file():
 class Client:
     def __init__(self, url=None, token=None, timeout=120):
         self.url = (url or os.environ.get("WEBVENSIM_URL") or DEFAULT_URL).rstrip("/")
-        self.token = token or os.environ.get("WEBVENSIM_TOKEN") or _read_token_file()
+        self.token = token or os.environ.get("WEBVENSIM_TOKEN") or DEFAULT_TOKEN or _read_token_file()
         self.timeout = timeout
         if not self.token:
             raise WebVensimError(
-                "No API token. Create one in WebVensim (Account settings > API tokens) and set WEBVENSIM_TOKEN "
+                "No API token. Create one in WebVensim (Account settings > AI assistants & scripts) and set WEBVENSIM_TOKEN "
                 "or write it to " + TOKEN_FILE
             )
 
@@ -120,10 +126,27 @@ class Client:
         """The projects you can open (most recently changed first)."""
         return self.request("GET", "/api/projects")["projects"]
 
+    def editors(self):
+        """
+        What the user has open in WebVensim, most recently used window first: [{"project", "shows",
+        "view", "notebook", "selected", "editing", "lastActive"}] (empty when nothing is open).
+        """
+        return self.request("GET", "/api/users/me/editors")["editors"]
+
+    def current(self):
+        """The editor window the user used last (see editors), or None."""
+        editors = self.editors()
+        return editors[0] if editors else None
+
     def project_id(self, project):
-        """Id of a project given by id, editor URL, or exact name."""
+        """Id of a project given by id, editor URL, exact name, or "." (the project open in WebVensim)."""
         if isinstance(project, dict):
             return project["id"]
+        if str(project).strip() == ".":
+            cur = self.current()
+            if not cur:
+                raise WebVensimError("The user has no project open in WebVensim; give the project (id, URL or name)")
+            return cur["project"]["id"]
         m = _UUID.search(str(project))
         if m:
             return m.group(0).lower()
@@ -209,7 +232,13 @@ class Client:
     # ------------------------------------------------------------- notebooks
 
     def _nb(self, project, notebook):
-        return "/api/projects/%s/notebooks/%s" % (self.project_id(project), urllib.parse.quote(str(notebook), safe=""))
+        pid = self.project_id(project)
+        if str(notebook).strip() == ".":
+            open_nb = [e["notebook"] for e in self.editors() if e["project"]["id"] == pid and e.get("notebook")]
+            if not open_nb:
+                raise WebVensimError("The user has no notebook of this project open; give the notebook (id or name)")
+            notebook = open_nb[0]["id"]
+        return "/api/projects/%s/notebooks/%s" % (pid, urllib.parse.quote(str(notebook), safe=""))
 
     def notebooks(self, project):
         """The Python notebooks of a project: [{"id", "name", "cells"}]."""
@@ -219,13 +248,13 @@ class Client:
         """A notebook (id or name) with its cells: id, type, source and the text of the last output."""
         return self.request("GET", self._nb(project, notebook))
 
-    def add_cells(self, project, notebook, cells, after=None, run=False, timeout=None):
+    def add_cells(self, project, notebook, cells, after=None, run=False, timeout=None, create=True):
         """
-        Adds cells to a notebook (created when there is none with that name). cells: code strings or
-        {"type": "code" | "markdown", "source": ...}. run=True also runs the new code cells in the
-        user's browser and returns their outputs under "run" (see run_cells).
+        Adds cells to a notebook (with create=True it is created when there is none with that name).
+        cells: code strings or {"type": "code" | "markdown", "source": ...}. run=True also runs the new
+        code cells in the user's browser and returns their outputs under "run" (see run_cells).
         """
-        body = {"cells": [c if isinstance(c, dict) else {"source": str(c)} for c in cells], "run": bool(run)}
+        body = {"cells": [c if isinstance(c, dict) else {"source": str(c)} for c in cells], "run": bool(run), "create": bool(create)}
         if after:
             body["after"] = after
         if timeout:
@@ -305,8 +334,9 @@ def _print_run(res, images_dir):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="webvensim.py", description="WebVensim command line client")
     p.add_argument("--url", help="WebVensim URL (default: $WEBVENSIM_URL or " + DEFAULT_URL + ")")
-    p.add_argument("--token", help="API token (default: $WEBVENSIM_TOKEN or " + TOKEN_FILE + ")")
+    p.add_argument("--token", help="API token (default: $WEBVENSIM_TOKEN, the token in this file, or " + TOKEN_FILE + ")")
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("context", help="what the user has open in WebVensim (project, view or notebook, selection)")
     sub.add_parser("projects", help="list projects")
     c = sub.add_parser("create", help="create a project")
     c.add_argument("name")
@@ -314,7 +344,7 @@ def main(argv=None):
     c.add_argument("--mdl", help="import this Vensim .mdl file")
     for name, helptext in (("summary", "variables, settings and problems"), ("model", "complete model JSON")):
         s = sub.add_parser(name, help=helptext)
-        s.add_argument("project", help="id, URL or exact name")
+        s.add_argument("project", help="id, URL, exact name, or . for the project open in WebVensim")
     e = sub.add_parser("edit", help="apply editing operations (JSON list, file, or - for stdin)")
     e.add_argument("project")
     e.add_argument("ops")
@@ -347,13 +377,14 @@ def main(argv=None):
     s.add_argument("notebook", help="notebook id or name")
     s.add_argument("--json", action="store_true")
     images_help = "where plots are saved (default: ./webvensim-images)"
-    s = sub.add_parser("add-cell", help="add a cell (the notebook is created if needed); --run runs it in the user's browser")
+    s = sub.add_parser("add-cell", help="add a cell (to a new notebook only with --new); --run runs it in the user's browser")
     s.add_argument("project")
     s.add_argument("notebook")
     s.add_argument("code", nargs="?", help="the code (or - for stdin)")
     s.add_argument("--file", help="read the code from this file")
     s.add_argument("--markdown", action="store_true", help="a Markdown cell")
     s.add_argument("--after", help="insert after this cell id")
+    s.add_argument("--new", action="store_true", help="create the notebook if there is none of that name")
     s.add_argument("--run", action="store_true")
     s.add_argument("--timeout", type=int, help="seconds to wait for the outputs (default 60)")
     s.add_argument("--images", default="webvensim-images", help=images_help)
@@ -373,7 +404,13 @@ def main(argv=None):
 
     try:
         wv = Client(args.url, args.token)
-        if args.cmd == "projects":
+        if args.cmd == "context":
+            editors = wv.editors()
+            if editors:
+                _print_json({"current": editors[0], "others": editors[1:]})
+            else:
+                _print_json({"current": None, "message": "The user has no project open in WebVensim."})
+        elif args.cmd == "projects":
             for pr in wv.projects():
                 print("%s  %-8s %s" % (pr["id"], pr["role"], pr["name"]))
         elif args.cmd == "create":
@@ -439,7 +476,7 @@ def main(argv=None):
                         print(">>> output:\n" + cell["output"].rstrip("\n"))
         elif args.cmd == "add-cell":
             cell = {"type": "markdown" if args.markdown else "code", "source": _read_code(args.code, args.file)}
-            res = wv.add_cells(args.project, args.notebook, [cell], after=args.after, run=args.run, timeout=args.timeout)
+            res = wv.add_cells(args.project, args.notebook, [cell], after=args.after, run=args.run, timeout=args.timeout, create=args.new)
             print("cell %s added to notebook %s%s" % (res["cellIds"][0], res["notebook"], " (new notebook)" if res.get("created") else ""))
             if res.get("run"):
                 _print_run(res["run"], args.images)
@@ -462,6 +499,7 @@ if __name__ == "__main__":
     sys.exit(main())
 `;
 
-export function pythonClient(publicUrl: string): string {
-  return PYTHON_CLIENT.replace('__WEBVENSIM_URL__', publicUrl);
+/** The client for this server; with `token`, that API token is written into it (DEFAULT_TOKEN). */
+export function pythonClient(publicUrl: string, token = ''): string {
+  return PYTHON_CLIENT.replace('__WEBVENSIM_URL__', publicUrl).replace('__WEBVENSIM_TOKEN__', token);
 }

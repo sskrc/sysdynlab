@@ -13,6 +13,7 @@ import { HttpError, badRequest } from '../lib/errors';
 import { parseBody, parseUuid } from '../lib/validation';
 import { memberIds, requireRole } from './access';
 import { currentModel, editProject, modelFromMdl, replaceProjectModel, simulateProject } from './model';
+import { openEditors } from './openEditors';
 import { getProjectSummary, listProjectSummaries } from './summaries';
 
 const projectName = z.string().trim().min(1).max(200);
@@ -101,6 +102,12 @@ export function registerProjectRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/projects', async (req) => {
     const user = requireUser(req);
     return { projects: await listProjectSummaries(db, user.id) };
+  });
+
+  /** What the user has open in WebVensim (project, view or notebook, selection), most recently used window first. */
+  app.get('/api/users/me/editors', async (req) => {
+    const user = requireUser(req);
+    return { editors: await openEditors(ctx, user.id) };
   });
 
   app.post('/api/projects', async (req) => {

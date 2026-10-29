@@ -188,7 +188,7 @@ describe('notebooks over the API', () => {
     try {
       const res = (await client.callTool({
         name: 'add_notebook_cells',
-        arguments: { project: id, notebook: 'Assistant', cells: [{ source: 'import matplotlib.pyplot as plt' }], run: true },
+        arguments: { project: id, notebook: 'Assistant', create: true, cells: [{ source: 'import matplotlib.pyplot as plt' }], run: true },
       })) as { isError?: boolean; content: { type: string; text?: string; data?: string; mimeType?: string }[]; structuredContent: Record<string, unknown> };
       expect(res.isError).toBeFalsy();
       expect(res.structuredContent).toMatchObject({ status: 'done', created: true, cells: [{ ok: true, images: 1 }] });
@@ -213,7 +213,7 @@ describe('notebooks over the API', () => {
     writeFileSync(script, (await server.app.inject({ method: 'GET', url: '/api/integrations/webvensim.py' })).body);
     const env = { ...process.env, WEBVENSIM_URL: base, WEBVENSIM_TOKEN: token };
     writeFileSync(join(dir, 'cell.py'), 'print("hi")\n');
-    const out = (await run('python3', [script, 'add-cell', id, 'Script', '--file', join(dir, 'cell.py'), '--run', '--images', join(dir, 'img')], { env })).stdout;
+    const out = (await run('python3', [script, 'add-cell', id, 'Script', '--new', '--file', join(dir, 'cell.py'), '--run', '--images', join(dir, 'img')], { env })).stdout;
     expect(out).toMatch(/cell \S+ added to notebook \S+ \(new notebook\)/);
     expect(out).toContain('[ok] In [1]');
     const image = /image: (.+\.png)/.exec(out)![1]!;

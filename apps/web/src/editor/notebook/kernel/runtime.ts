@@ -53,7 +53,7 @@ export class KernelRuntime {
   private k!: PyKernelModule;
   private model: Model | null = null;
   private results: KernelContext['results'] = null;
-  private info = { projectName: '', readOnly: true };
+  private info: NonNullable<KernelContext['info']> = { projectName: '', readOnly: true };
   private program: { model: Model; program: Program | null; error?: string } | null = null;
   private pysdReady: Promise<void> | null = null;
   private onOutput: ((o: KernelOutput) => void) | null = null;
@@ -203,7 +203,7 @@ export class KernelRuntime {
     const options = JSON.parse(optionsJson) as { dryRun?: boolean; links?: LinkMode };
     if (!options.dryRun && this.info.readOnly) throw new Error('You can only view this project, so the model cannot be changed');
     if (!this.model) throw new Error('The model is not available');
-    const res = applyOps(this.model, JSON.parse(opsJson), { links: options.links });
+    const res = applyOps(this.model, JSON.parse(opsJson), { links: options.links, defaultView: this.info.viewId ?? undefined });
     if (!options.dryRun && res.changed) {
       this.model = res.model;
       this.host.action({ kind: 'applyPatch', patch: res.patch });

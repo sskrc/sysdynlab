@@ -155,7 +155,8 @@ WebVensim is a browser-based system dynamics modeling tool for teams.
 - **AI assistants & scripts:** an **MCP server** (`/api/mcp`) lets AI assistants (Claude Code, Claude Desktop, Cursor,
   VS Code, …) read, build, edit and simulate models, live in front of the user; a name-based **editing API**
   (`POST /api/projects/:id/edit`) with automatic diagram layout and arrows; a downloadable **Agent Skill** and a
-  dependency-free **Python client**; notebooks edit the open model with `wv.add_stock()`, `wv.edit([...])`, …
+  dependency-free **Python client** (the settings page creates a token first and puts it into the commands, config
+  files and downloads); notebooks edit the open model with `wv.add_stock()`, `wv.edit([...])`, …
   (undoable). Read-only API tokens.
 - **Collaboration:** real-time co-editing (Yjs) with live cursors and selections, shared SyntheSim slider values
   (with who is moving them; private values on request), a project list that updates live over Server-Sent Events

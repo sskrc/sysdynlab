@@ -27,6 +27,7 @@ import { api, type NotebookRunResult } from '@/lib/api';
 import type { EditorSession } from '../session/collab';
 import type { EditorActions } from '../session/actions';
 import { useSim, type Run, type SimController } from '../sim/simStore';
+import { useUI } from '../state/uiStore';
 import { NotebookDocStore, type CellMeta } from './docStore';
 import { KernelClient, type KernelInfo } from './kernel/KernelClient';
 import type { KernelAction, KernelContext } from './kernel/protocol';
@@ -375,7 +376,8 @@ export class NotebookController {
     await simSettled();
     const model = this.session.store.getModel();
     const run = useSim.getState().current;
-    const info = { projectName: this.projectName(), readOnly: this.session.readOnly };
+    // webvensim.edit() draws new variables in the view the user is looking at
+    const info = { projectName: this.projectName(), readOnly: this.session.readOnly, viewId: useUI.getState().viewId };
     const infoKey = JSON.stringify(info);
     const sent = this.sent.get(nbId) ?? {};
     const ctx: KernelContext = {};

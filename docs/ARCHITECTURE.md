@@ -166,6 +166,7 @@ Errors: `{ error: { code: string, message: string } }` with proper HTTP status.
 | GET  | `/api/users/me/tokens` | browser session only | `{ tokens: ApiToken[] }` |
 | POST | `/api/users/me/tokens` | `{ name, expiresInDays?, readOnly? }` (browser session only) | `{ token, info }` — token shown once |
 | DELETE | `/api/users/me/tokens/:id` | browser session only | `{ ok }` |
+| GET  | `/api/users/me/editors` | — | `{ editors: OpenEditor[] }` — what the user has open in WebVensim, most recently used window first (see *What the user has open*) |
 
 Scripts authenticate with `Authorization: Bearer wvt_...` (personal API token) instead of the cookie.
 `ApiToken = { id, name, prefix, readOnly, createdAt, lastUsedAt, expiresAt }`. A read-only token may only
@@ -211,6 +212,7 @@ anything else is `403 read_only_token`.
 | POST   | `/api/notebook-runs/:rid/claim`, `/api/notebook-runs/:rid/result` | browser session | the editor's side of a notebook run |
 | POST   | `/api/mcp` | JSON-RPC (Model Context Protocol) | see *MCP server* below |
 | GET    | `/api/integrations/skill.zip`, `/api/integrations/webvensim.py` | public | Agent Skill / Python client for this server |
+| POST   | `/api/integrations/skill.zip`, `/api/integrations/webvensim.py` | `{ token }` (browser session; one of the user's tokens) | the same with the token written into the script (`Cache-Control: no-store`) |
 
 ```ts
 type Role = 'owner' | 'editor' | 'viewer';
@@ -251,14 +253,32 @@ of the model and posts the patch to the page, which writes it as a local, undoab
 `POST /api/mcp` implements the Model Context Protocol (JSON-RPC 2.0, Streamable HTTP
 transport, stateless: every POST gets a JSON response; `GET`/`DELETE` → 405; protocol versions
 2024-11-05 … 2025-11-25) in `apps/server/src/mcp`. It needs an API token (401 with
-`WWW-Authenticate: Bearer` otherwise). Tools: `list_projects`, `create_project`, `get_model`,
+`WWW-Authenticate: Bearer` otherwise). Tools: `get_current_context`, `list_projects`, `create_project`, `get_model`,
 `edit_model`, `simulate`, `analyze_loops`, `export_mdl`, `list_functions`, `list_snapshots`,
 `create_snapshot`, `restore_snapshot`, `list_notebooks`, `read_notebook`, `add_notebook_cells`,
 `update_notebook_cell`, `run_notebook_cells` (outputs as text, plots as image content); tools that
 write are hidden from read-only tokens. Projects are given by
-id, editor URL or exact name. Tool errors (invalid operations, unknown names) are returned as
+id, editor URL or exact name; without one, the tools use the project the user has open, the notebook
+tools the notebook that is open (or the one that has the given cell), and `edit_model` draws new
+variables in the view the user is looking at. New notebooks only with `create: true`. Tool errors (invalid operations, unknown names) are returned as
 results with `isError: true` so that the model can correct itself. The server instructions
 (`apps/server/src/integrations/guide.ts`) are shared with the Agent Skill's `SKILL.md`.
+
+### What the user has open
+
+So that an assistant works on what the user sees (and not on another project with a similar name), each
+editor window publishes in its awareness state the view (`view`), the notebook (`notebook`), `layout`
+(diagram / notebook / split), the selection, the variable being edited, and `activeAt`, the time the window
+was last used (focus, click, key; `EditorSession` in `apps/web/src/editor/session/collab.ts`).
+`apps/server/src/collab/presence.ts` keeps these states per connection: awareness updates are relayed
+between clients unchecked, so a collaborator could overwrite somebody else's state in the shared awareness;
+the tracker files every update under the connection that sent it, a connection only speaks for the clients
+it introduced, and a user's windows are read from that user's own connections only. `activeAt` is never
+later than when the server heard of it. The page, for its part, publishes its own state again when another
+client sends one for it, instead of adopting it. `apps/server/src/projects/openEditors.ts` turns the windows
+into project, view and notebook names and selected variables for MCP `get_current_context`,
+`GET /api/users/me/editors` and the skill's `context` command; edits (`editProject`) and the notebook
+kernel (`wv.edit`) pass the view to the operations as their `defaultView`.
 
 ### Notebook runs
 

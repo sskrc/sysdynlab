@@ -16,7 +16,12 @@ const MAX_TEXT = 20_000;
 const varName = z.string().trim().min(1).max(200);
 const expression = z.string().max(MAX_TEXT);
 const coord = z.number().min(-1_000_000).max(1_000_000);
-const viewRef = z.string().trim().min(1).max(200).describe('View (diagram sheet) name or id. Default: the first view.');
+const viewRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe('View (diagram sheet) name or id. Default: the view the user is looking at in the editor, else the first view.');
 
 const lookupSchema = z.strictObject({
   points: z
@@ -130,7 +135,7 @@ export const opSchemas = {
     .describe('Removes the arrows from one variable to another (in all views).'),
   moveVariable: z
     .strictObject({ op: z.literal('moveVariable'), name: varName, x: coord, y: coord, view: viewRef.optional() })
-    .describe('Moves the diagram element of a variable (in the given or its first view).'),
+    .describe('Moves the diagram element of a variable (in the given view; default: the view the user is looking at, else its first view).'),
   moveElement: z
     .strictObject({ op: z.literal('moveElement'), elementId: z.string().min(1).max(200), x: coord, y: coord })
     .describe('Moves any diagram element (comment, graph, cloud, ...) by id.'),

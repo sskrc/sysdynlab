@@ -1,37 +1,58 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, createProject, registerUser } from './helpers';
 
 const SHOTS = process.env.WV_SCREENSHOTS;
 
-/** Creates an API token on the settings page and returns it. */
-async function createToken(page: Page, name: string, readOnly = false): Promise<string> {
-  await page.goto('/settings');
+/** Creates an API token on the settings page (in the AI section) and returns it. */
+async function createToken(page: Page, name: string, readOnly = false, goto = true): Promise<string> {
+  if (goto) await page.goto('/settings');
   await page.getByPlaceholder(/Token name/).fill(name);
   if (readOnly) await page.getByRole('switch', { name: 'Read-only' }).click();
   await page.getByRole('button', { name: 'Create token' }).click();
-  const code = page.locator('code', { hasText: /^wvt_[\w-]{43}$/ });
-  await expect(code).toBeVisible();
-  return (await code.textContent())!.trim();
+  await expect(page.getByText(`Token "${name}" created`)).toBeVisible();
+  return (await page.locator('code', { hasText: /^wvt_[\w-]{43}$/ }).textContent())!.trim();
+}
+
+/** Clicks `button` and returns the name and contents of the file it downloads. */
+async function download(page: Page, button: ReturnType<Page['locator']>): Promise<{ name: string; data: Buffer }> {
+  const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  return { name: file.suggestedFilename(), data: readFileSync((await file.path())!) };
 }
 
 const projectId = (page: Page) => new URL(page.url()).pathname.split('/').pop()!;
 
-test('settings: read-only tokens and the AI integration snippets', async ({ page }) => {
+test('settings: a token first, then commands and downloads that contain it', async ({ page }) => {
   await registerUser(page, 'Settings');
-  await createToken(page, 'viewer', true);
-  await expect(page.getByText('viewer').locator('..').getByText('read-only')).toBeVisible();
-  const token = await createToken(page, 'claude');
-  const section = page.locator('section', { hasText: 'AI assistants & scripts' });
+  await page.goto('/settings');
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'AI assistants & scripts' }) });
+  const tokens = page.locator('section').filter({ has: page.getByRole('heading', { name: 'API tokens' }) });
+  // nothing to copy or download without a token
+  await expect(section.getByTestId('ai-needs-token')).toBeVisible();
+  await expect(section.getByTestId('ai-connect')).toHaveCount(0);
+
+  await createToken(page, 'viewer', true, false);
+  await expect(tokens.getByText('viewer').locator('..').getByText('read-only')).toBeVisible();
+  const token = await createToken(page, 'claude', false, false);
+  await expect(tokens.getByText('claude').locator('..').getByText('read-only')).toHaveCount(0);
   await expect(section).toContainText('/api/mcp');
   await expect(section.locator('pre').first()).toContainText(`claude mcp add --transport http webvensim`);
   await expect(section.locator('pre').first()).toContainText(token);
   await section.getByRole('tab', { name: 'Claude Desktop' }).click();
   await expect(section.locator('pre').first()).toContainText('mcp-remote');
+  const desktop = await download(page, section.getByRole('button', { name: 'Download claude_desktop_config.json' }));
+  expect(desktop.name).toBe('claude_desktop_config.json');
+  expect(JSON.parse(desktop.data.toString()).mcpServers.webvensim.env.WEBVENSIM_AUTH).toBe(`Bearer ${token}`);
+  await section.getByRole('tab', { name: 'Cursor / VS Code' }).click();
+  const cursor = await download(page, section.getByRole('button', { name: 'Download mcp.json' }).first());
+  expect(JSON.parse(cursor.data.toString()).mcpServers.webvensim.headers.Authorization).toBe(`Bearer ${token}`);
   await section.getByRole('tab', { name: 'Skill' }).click();
-  await expect(section.getByRole('link', { name: /Download skill/ })).toHaveAttribute('href', '/api/integrations/skill.zip');
-  const zip = await page.request.get('/api/integrations/skill.zip');
-  expect(zip.status()).toBe(200);
-  expect((await zip.body()).subarray(0, 2).toString()).toBe('PK');
+  const zip = await download(page, section.getByRole('button', { name: /Download skill with token/ }));
+  expect(zip.name).toBe('webvensim-skill.zip');
+  expect(zip.data.subarray(0, 2).toString()).toBe('PK');
+  await section.getByRole('tab', { name: 'Python' }).click();
+  const py = await download(page, section.getByRole('button', { name: /Download webvensim.py with token/ }));
+  expect(py.data.toString()).toContain(`DEFAULT_TOKEN = "${token}"`);
   if (SHOTS) {
     await section.getByRole('tab', { name: 'Claude Code' }).click();
     await page.screenshot({ path: `${SHOTS}/settings-ai.png`, fullPage: true });
@@ -115,6 +136,49 @@ test('edits through the REST API and MCP appear live in the editor, with a notic
   expect((await snaps.json()).snapshots.map((s: { label: string }) => s.label)).toContain('Before API edits by Live');
 });
 
+test('an AI assistant works on the project and the sheet the user has open', async ({ page }) => {
+  await registerUser(page, 'Context');
+  const token = await createToken(page, 'agent');
+  await page.goto('/');
+  await createProject(page, 'Older model');
+  await page.goto('/');
+  await createProject(page, 'Open model');
+  const id = projectId(page);
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const res = await page.request.post('/api/mcp', {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json, text/event-stream' },
+      data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    });
+    const body = await res.json();
+    expect(body.result.isError, JSON.stringify(body)).toBeFalsy();
+    return body.result.structuredContent;
+  };
+  const current = async () => (await call('get_current_context')).current;
+
+  // a second sheet, shown in the editor
+  await page.getByTestId('add-tab').click();
+  await page.getByRole('menuitem', { name: 'Add view' }).click();
+  await expect.poll(async () => (await current())?.view?.name).toBe('View 2');
+  expect(await current()).toMatchObject({ project: { id, name: 'Open model' }, shows: 'diagram', notebook: null });
+
+  // neither project nor view given: the stock appears on the sheet the user is looking at
+  await call('edit_model', { ops: [{ op: 'addVariable', name: 'Backlog', kind: 'stock', initial: '5' }] });
+  await expect(page.locator('[data-name="Backlog"]')).toBeVisible();
+  await page.locator('[data-name="Backlog"]').click();
+  await expect.poll(async () => (await current())?.selected).toEqual(['Backlog']);
+  await page.getByRole('button', { name: 'View 1', exact: true }).click();
+  await expect(page.locator('[data-name="Backlog"]')).toHaveCount(0);
+
+  // a notebook in front: cells go into it
+  await page.getByTestId('add-tab').click();
+  await page.getByTestId('new-notebook').click();
+  await expect.poll(async () => (await current())?.shows).toBe('notebook');
+  const cells = page.getByTestId('notebook').getByTestId('nb-cell');
+  const before = await cells.count();
+  expect(await call('add_notebook_cells', { cells: [{ type: 'markdown', source: '# From the assistant' }] })).toMatchObject({ created: false });
+  await expect(cells).toHaveCount(before + 1);
+});
+
 test.describe(() => {
   // the first start downloads Python (Pyodide) from the CDN
   test.describe.configure({ timeout: 360_000 });
@@ -137,6 +201,7 @@ test.describe(() => {
           arguments: {
             project: id,
             notebook: 'AI analysis',
+            create: true,
             cells: [
               { type: 'markdown', source: '# Written by an assistant' },
               { source: 'df = wv.simulate()\nprint("rows:", len(df) > 10)\ndf.iloc[:, :2].plot(figsize=(5, 3));' },

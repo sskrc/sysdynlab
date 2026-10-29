@@ -9,8 +9,15 @@ import { pythonClient } from './pythonClient';
  * The WebVensim Agent Skill: a folder with SKILL.md, a reference of the
  * editing operations and functions, and the Python client, for AI agents that
  * run commands (Claude Code, Claude apps with code execution, other agents
- * that read SKILL.md). Generated for this server's URL.
+ * that read SKILL.md). Generated for this server's URL and, when downloaded
+ * from the settings page, with the user's API token in the script.
  */
+
+/** The API token written into the skill's script. */
+export interface SkillKey {
+  token: string;
+  readOnly: boolean;
+}
 
 type JsonSchema = {
   type?: string | string[];
@@ -90,7 +97,17 @@ export function functionsReference(): string {
   return parts.join('\n');
 }
 
-export function skillMarkdown(publicUrl: string): string {
+function setupSection(key?: SkillKey): string {
+  if (!key) {
+    return `The script needs the user's API token (created in WebVensim under *Account settings ▸ AI assistants & scripts*): the environment variable \`WEBVENSIM_TOKEN\`, or the file \`~/.config/webvensim/token\`. If neither exists, ask the user to create a token and store it there; never print a token.`;
+  }
+  const readOnly = key.readOnly
+    ? ' The token is read-only: reading and simulating work, commands that change something (create, edit, import, restore, add-cell, set-cell, run) fail with 403. Ask the user for a token that may change data if they want changes.'
+    : '';
+  return `\`scripts/webvensim.py\` contains the user's API token (it was downloaded with it), so the commands work as they are.${readOnly} Never print the token or show the script's \`DEFAULT_TOKEN\`, and do not copy this folder elsewhere. \`WEBVENSIM_TOKEN\` overrides the token. If the server answers 401, the token was deleted: ask the user to download the skill again.`;
+}
+
+export function skillMarkdown(publicUrl: string, key?: SkillKey): string {
   return `---
 name: webvensim
 description: Build, edit, inspect and simulate system dynamics (stock-and-flow, Vensim-style) models in the user's WebVensim projects at ${publicUrl}. Use when the user asks to create or change a model, add stocks, flows or variables, run or compare simulations, or analyse feedback loops in WebVensim.
@@ -102,11 +119,12 @@ WebVensim (${publicUrl}) is a collaborative, Vensim-compatible system dynamics m
 
 ## Setup
 
-The script needs the user's API token (created in WebVensim under *Account settings ▸ API tokens*): the environment variable \`WEBVENSIM_TOKEN\`, or the file \`~/.config/webvensim/token\`. If neither exists, ask the user to create a token and store it there; never print a token. \`WEBVENSIM_URL\` overrides the server (default ${publicUrl}).
+${setupSection(key)} \`WEBVENSIM_URL\` overrides the server (default ${publicUrl}).
 
 ## Commands
 
 \`\`\`bash
+python3 scripts/webvensim.py context                       # what the user has open: project, view (sheet) or notebook, selection
 python3 scripts/webvensim.py projects                      # id, role, name
 python3 scripts/webvensim.py create "Name" [--mdl file.mdl] # prints the id and the editor URL
 python3 scripts/webvensim.py summary <project>             # variables, settings, problems (JSON)
@@ -116,16 +134,20 @@ python3 scripts/webvensim.py export <project> -o model.mdl
 python3 scripts/webvensim.py snapshots <project>  |  restore <project> <snapshot id>
 python3 scripts/webvensim.py notebooks <project>            # Python notebooks of the project
 python3 scripts/webvensim.py notebook <project> <notebook>  # cells with their last outputs
-python3 scripts/webvensim.py add-cell <project> <notebook> --file cell.py [--run]   # or the code as an argument / '-' for stdin
+python3 scripts/webvensim.py add-cell <project> <notebook> --file cell.py [--run] [--new]   # or the code as an argument / '-' for stdin
 python3 scripts/webvensim.py set-cell <project> <notebook> <cell id> --file cell.py
 python3 scripts/webvensim.py run <project> <notebook> [--cells id1,id2]   # prints outputs, saves plots as PNG files
 \`\`\`
 
-\`<project>\` is an id, the editor URL (${publicUrl}/p/<id>) or the exact name. In Python: \`from webvensim import Client\` (see the docstring of the script).
+\`<project>\` is an id, the editor URL (${publicUrl}/p/<id>), the exact name, or \`.\` for the project the user has open in WebVensim. \`<notebook>\` is an id, a name, or \`.\` for the notebook they have open. In Python: \`from webvensim import Client\` (see the docstring of the script).
+
+## What the user has open
+
+The user usually has WebVensim open and talks about what they see: "this model", "this sheet", "the selected variable". \`context\` reports the project they have open, the view (diagram sheet) or notebook shown, and the selected variables. Work on that project (\`.\`), not on another one with a similar name; \`edit\` draws new variables in the view the user is looking at. Create projects or notebooks (\`add-cell --new\`) only when the user asks for a new one. If nothing is open and the user names no project, ask which one they mean.
 
 ## Workflow
 
-1. \`summary\` the project to see its variables, units and problems.
+1. \`context\`, then \`summary\` the project to see its variables, units and problems.
 2. Write the operations to a JSON file and \`edit\` (use \`--dry-run\` first for large changes). The output contains \`diagnosis\` (errors and warnings of the resulting model): fix every error with further operations.
 3. \`simulate\` and check that the behaviour is plausible; report the results and the editor URL to the user.
 
@@ -160,15 +182,16 @@ ${MODELING_GUIDE}
 `;
 }
 
-export function skillFiles(publicUrl: string): { path: string; data: string; mode?: number }[] {
+export function skillFiles(publicUrl: string, key?: SkillKey): { path: string; data: string; mode?: number }[] {
   return [
-    { path: 'webvensim/SKILL.md', data: skillMarkdown(publicUrl) },
-    { path: 'webvensim/scripts/webvensim.py', data: pythonClient(publicUrl), mode: 0o755 },
+    { path: 'webvensim/SKILL.md', data: skillMarkdown(publicUrl, key) },
+    // with a token in it, only its owner may read the script
+    { path: 'webvensim/scripts/webvensim.py', data: pythonClient(publicUrl, key?.token), mode: key ? 0o700 : 0o755 },
     { path: 'webvensim/reference/operations.md', data: operationsReference() },
     { path: 'webvensim/reference/functions.md', data: functionsReference() },
   ];
 }
 
-export function skillZip(publicUrl: string): Buffer {
-  return createZip(skillFiles(publicUrl));
+export function skillZip(publicUrl: string, key?: SkillKey): Buffer {
+  return createZip(skillFiles(publicUrl, key));
 }

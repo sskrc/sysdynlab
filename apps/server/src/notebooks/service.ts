@@ -41,15 +41,17 @@ async function loadDoc(ctx: Ctx, projectId: string): Promise<Y.Doc> {
   return doc;
 }
 
+function notebookNotFound(ref: string, list: { name: string }[], hint = '') {
+  return new HttpError(404, 'notebook_not_found', `There is no notebook "${ref}". Notebooks: ${list.map((n) => `"${n.name}"`).join(', ') || 'none'}.${hint}`);
+}
+
 /** A notebook by id or by name (case-insensitive). */
 function findNotebook(doc: Y.Doc, ref: string): Y.Map<unknown> {
   const byId = getNotebook(doc, ref);
   if (byId) return byId;
   const list = listNotebooks(doc);
   const meta = list.find((n) => n.name.trim().toLowerCase() === ref.trim().toLowerCase());
-  if (!meta) {
-    throw new HttpError(404, 'notebook_not_found', `There is no notebook "${ref}". Notebooks: ${list.map((n) => `"${n.name}"`).join(', ') || 'none'}`);
-  }
+  if (!meta) throw notebookNotFound(ref, list);
   return getNotebook(doc, meta.id)!;
 }
 
@@ -102,6 +104,12 @@ export function outputImages(outputs: NotebookOutput[], max = IMAGE_LIMIT): Cell
   return out;
 }
 
+/** The id of the notebook that has the cell (null: none has). */
+export async function notebookOfCell(ctx: Ctx, projectId: string, cellId: string): Promise<string | null> {
+  const doc = await loadDoc(ctx, projectId);
+  return listNotebooks(doc).find((n) => getCells(getNotebook(doc, n.id)!).has(cellId))?.id ?? null;
+}
+
 export async function listProjectNotebooks(ctx: Ctx, projectId: string) {
   const doc = await loadDoc(ctx, projectId);
   return listNotebooks(doc).map((n) => ({ id: n.id, name: n.name, cells: getCells(getNotebook(doc, n.id)!).size }));
@@ -129,8 +137,8 @@ export async function readProjectNotebook(ctx: Ctx, projectId: string, ref: stri
   };
 }
 
-/** Adds cells (creating the notebook when `ref` names none). */
-export async function addCells(ctx: Ctx, projectId: string, ref: string, cells: NewCellInput[], after?: string) {
+/** Adds cells (creating the notebook when `ref` names none, if `create`). */
+export async function addCells(ctx: Ctx, projectId: string, ref: string, cells: NewCellInput[], after: string | undefined, create: boolean) {
   let result: { notebook: string; cellIds: string[]; created: boolean } | undefined;
   await ctx.collab.mutate(projectId, (doc) =>
     doc.transact(() => {
@@ -138,7 +146,7 @@ export async function addCells(ctx: Ctx, projectId: string, ref: string, cells: 
       const meta = list.find((n) => n.id === ref || n.name.trim().toLowerCase() === ref.trim().toLowerCase());
       const newCells = cells.map((c) => ({ type: c.type ?? ('code' as const), source: c.source }));
       if (!meta) {
-        if (after) throw new HttpError(404, 'notebook_not_found', `There is no notebook "${ref}"`);
+        if (!create || after) throw notebookNotFound(ref, list, after ? '' : ' Set create to true to make a new notebook of that name.');
         const id = createNotebook(doc, { name: ref.trim(), cells: newCells });
         result = { notebook: id, cellIds: sortedCellMaps(getNotebook(doc, id)!).map((m) => String(m.get('id'))), created: true };
         return;

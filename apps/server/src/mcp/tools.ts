@@ -11,8 +11,18 @@ import { ROLE_RANK, requireRole } from '../projects/access';
 import { currentModel, editProject, modelFromMdl, simulateProject } from '../projects/model';
 import { createProjectWithModel } from '../projects/routes';
 import { createSnapshot, listSnapshots, restoreSnapshot } from '../projects/snapshots';
+import { openEditors } from '../projects/openEditors';
 import { getProjectSummary, listProjectSummaries, type ProjectSummary } from '../projects/summaries';
-import { DEFAULT_RUN_TIMEOUT_S, addCells, changeCell, listProjectNotebooks, readProjectNotebook, runCells, type RunCellsResponse } from '../notebooks/service';
+import {
+  DEFAULT_RUN_TIMEOUT_S,
+  addCells,
+  changeCell,
+  listProjectNotebooks,
+  notebookOfCell,
+  readProjectNotebook,
+  runCells,
+  type RunCellsResponse,
+} from '../notebooks/service';
 import { McpServer, ToolContent, ToolError } from './protocol';
 
 export interface CallContext {
@@ -27,15 +37,26 @@ const projectRef = z
   .trim()
   .min(1)
   .max(500)
-  .describe('The project: its id, its exact name, or its URL.');
+  .optional()
+  .describe('The project: its id, its exact name, or its URL. Default: the project the user has open in WebVensim (see get_current_context).');
+
+const notebookRef = z.string().min(1).max(200).optional().describe('Notebook id or name. Default: the notebook the user has open in the editor.');
+
+const NO_OPEN_PROJECT =
+  'The user has no project open in WebVensim right now (in a browser signed in with this account), so it is not clear which project is meant. Ask the user, or give `project` (list_projects shows them).';
 
 function projectUrl(c: CallContext, id: string): string {
   return `${c.app.config.publicUrl}/p/${id}`;
 }
 
-/** Finds a project of the user by id, URL or exact name. */
-async function resolveProject(c: CallContext, ref: string, min: Role = 'viewer'): Promise<ProjectSummary> {
+/** Finds a project of the user by id, URL or exact name; by default the one open in the user's editor. */
+async function resolveProject(c: CallContext, ref: string | undefined, min: Role = 'viewer'): Promise<ProjectSummary> {
   const { db } = c.app;
+  if (ref === undefined) {
+    const open = c.app.collab.openWindows(c.user.id)[0];
+    if (!open) throw new ToolError(NO_OPEN_PROJECT);
+    ref = open.projectId;
+  }
   const id = ref.match(UUID_RE)?.[0];
   if (id) {
     await requireRole(db, id.toLowerCase(), c.user.id, min);
@@ -48,6 +69,23 @@ async function resolveProject(c: CallContext, ref: string, min: Role = 'viewer')
   const p = matches[0]!;
   if (ROLE_RANK[p.role] < ROLE_RANK[min]) throw new ToolError(`You are a ${p.role} of "${p.name}" and cannot change it.`);
   return p;
+}
+
+/**
+ * The notebook to use when none is given: the one that has `cellId`, else the
+ * one the user has open in the project.
+ */
+async function resolveNotebook(c: CallContext, projectId: string, ref: string | undefined, cellId?: string): Promise<string> {
+  if (ref !== undefined) return ref;
+  if (cellId) {
+    const id = await notebookOfCell(c.app, projectId, cellId);
+    if (!id) throw new ToolError(`There is no cell ${cellId} in this project's notebooks.`);
+    return id;
+  }
+  const open = c.app.collab.openWindows(c.user.id, projectId).find((w) => w.notebook)?.notebook;
+  if (open) return open;
+  const names = (await listProjectNotebooks(c.app, projectId)).map((n) => `"${n.name}"`);
+  throw new ToolError(`The user has no notebook of this project open, so give \`notebook\`. Notebooks: ${names.join(', ') || 'none'}.`);
 }
 
 /** Rounds to 6 significant digits (keeps tool results short). */
@@ -100,11 +138,14 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
   server.tool({
     name: 'list_projects',
     title: 'List projects',
-    description: 'Lists the WebVensim projects (models) you can open, most recently changed first, with your role and the URL of the editor.',
+    description:
+      'Lists the WebVensim projects (models) you can open, most recently changed first, with your role and the URL of the editor. `open`: the user has the project open in WebVensim now; `current`: the one they used last (the default project of the other tools).',
     input: z.strictObject({}),
     annotations: { readOnlyHint: true },
     async run(_, c) {
       const list = await listProjectSummaries(c.app.db, c.user.id);
+      const windows = c.app.collab.openWindows(c.user.id);
+      const open = new Set(windows.map((w) => w.projectId));
       return {
         projects: list.map((p) => ({
           id: p.id,
@@ -114,15 +155,32 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
           owner: p.owner.name || p.owner.email,
           updatedAt: p.updatedAt,
           url: projectUrl(c, p.id),
+          ...(open.has(p.id) ? { open: true } : {}),
+          ...(windows[0]?.projectId === p.id ? { current: true } : {}),
         })),
       };
     },
   });
 
   server.tool({
+    name: 'get_current_context',
+    title: 'What the user has open',
+    description:
+      'Tells which project the user has open in WebVensim and what they are looking at: the view (diagram sheet) or notebook shown, the selected variables and the variable whose equation they are editing; `others` are further open editor windows. Call this first when the user does not name a project, or speaks of "this model", "this sheet", "this notebook" or "the selected variable". The other tools use this project and notebook when none is given, and edit_model draws new variables in this view.',
+    input: z.strictObject({}),
+    annotations: { readOnlyHint: true },
+    async run(_, c) {
+      const [current, ...others] = await openEditors(c.app, c.user.id);
+      if (!current) return { current: null, message: NO_OPEN_PROJECT };
+      return { current, ...(others.length ? { others } : {}) };
+    },
+  });
+
+  server.tool({
     name: 'create_project',
     title: 'Create project',
-    description: 'Creates a new project with an empty model (or from the text of a Vensim .mdl file). Build the model afterwards with edit_model.',
+    description:
+      'Creates a new project with an empty model (or from the text of a Vensim .mdl file). Build the model afterwards with edit_model. Only when the user asks for a new project: to work on the model they have open, use the other tools without `project` (see get_current_context).',
     input: z.strictObject({
       name: z.string().trim().min(1).max(200),
       description: z.string().max(5000).optional(),
@@ -140,7 +198,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'get_model',
     title: 'Read model',
     description:
-      'Reads a model: settings, subscript ranges, all variables with kind, equation, initial value, units and documentation (flows with the stocks they connect), scenarios, and the problems found (diagnosis). detail "full" returns the complete JSON including the diagram layout (positions, arrows).',
+      'Reads a model: settings, subscript ranges, all variables with kind, equation, initial value, units and documentation (flows with the stocks they connect), scenarios, and the problems found (diagnosis). detail "full" returns the complete JSON including the diagram layout (positions, arrows). `editor`: what the user looks at in this project (view, notebook, selected variables), if they have it open.',
     input: z.strictObject({
       project: projectRef,
       detail: z.enum(['summary', 'full']).optional().describe('Default: summary.'),
@@ -149,8 +207,12 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     async run(args, c) {
       const p = await resolveProject(c, args.project);
       const model = await currentModel(c.app, p.id);
-      if (args.detail === 'full') return { project: { id: p.id, name: p.name, role: p.role, url: projectUrl(c, p.id) }, model };
-      return { project: { id: p.id, name: p.name, role: p.role, url: projectUrl(c, p.id) }, ...describeModel(model), diagnosis: diagnose(model, { sketch: true }) };
+      const project = { id: p.id, name: p.name, role: p.role, url: projectUrl(c, p.id) };
+      // what the user looks at in this project
+      const [open] = await openEditors(c.app, c.user.id, p.id);
+      const editor = open && { shows: open.shows, view: open.view?.name ?? null, notebook: open.notebook?.name ?? null, selected: open.selected, ...(open.editing ? { editing: open.editing } : {}) };
+      if (args.detail === 'full') return { project, ...(editor ? { editor } : {}), model };
+      return { project, ...(editor ? { editor } : {}), ...describeModel(model), diagnosis: diagnose(model, { sketch: true }) };
     },
   });
 
@@ -158,7 +220,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'edit_model',
     title: 'Edit model',
     description:
-      'Changes a model with a list of operations (add/update/rename/delete variables, flows between stocks, causal links, settings, views, subscripts, scenarios, comments, graphs). All operations are applied together or, if one is invalid, none (the error names the operation). Returns what each operation did and the diagnosis of the resulting model; fix reported errors with further edits. The diagram is laid out and the arrows are drawn automatically. Collaborators see the change live.',
+      'Changes a model with a list of operations (add/update/rename/delete variables, flows between stocks, causal links, settings, views, subscripts, scenarios, comments, graphs). All operations are applied together or, if one is invalid, none (the error names the operation). Returns what each operation did and the diagnosis of the resulting model; fix reported errors with further edits. The diagram is laid out and the arrows are drawn automatically; new variables without `view` go into the view (sheet) the user is looking at. Collaborators see the change live.',
     input: z.strictObject({
       project: projectRef,
       ops: z.array(z.unknown()).min(1).max(2000),
@@ -356,11 +418,11 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'read_notebook',
     title: 'Read notebook',
     description: 'Reads the cells of a notebook: source code or Markdown, and the text of the outputs of their last run.',
-    input: z.strictObject({ project: projectRef, notebook: z.string().min(1).max(200).describe('Notebook id or name.') }),
+    input: z.strictObject({ project: projectRef, notebook: notebookRef }),
     annotations: { readOnlyHint: true },
     async run(args, c) {
       const p = await resolveProject(c, args.project);
-      return readProjectNotebook(c.app, p.id, args.notebook);
+      return readProjectNotebook(c.app, p.id, await resolveNotebook(c, p.id, args.notebook));
     },
   });
 
@@ -368,10 +430,14 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'add_notebook_cells',
     title: 'Add notebook cells',
     description:
-      'Adds Python code or Markdown cells to a notebook (a new notebook is created when `notebook` names none). With run: true the new code cells are run right away and their outputs (text and plots) are returned. In the code, `import webvensim as wv` gives the open model: wv.simulate({...}), wv.results(), wv.variables(), wv.constants(), wv.pysd_model(), wv.add_run(df, "name"), wv.edit([...ops]); numpy, pandas, matplotlib and scipy are available.',
+      'Adds Python code or Markdown cells to a notebook (default: the one the user has open; a new notebook only with create: true). With run: true the new code cells are run right away and their outputs (text and plots) are returned. In the code, `import webvensim as wv` gives the open model: wv.simulate({...}), wv.results(), wv.variables(), wv.constants(), wv.pysd_model(), wv.add_run(df, "name"), wv.edit([...ops]); numpy, pandas, matplotlib and scipy are available.',
     input: z.strictObject({
       project: projectRef,
-      notebook: z.string().min(1).max(200).describe('Notebook id or name.'),
+      notebook: notebookRef,
+      create: z
+        .boolean()
+        .optional()
+        .describe('Create the notebook named `notebook` when there is none of that name. Only when the user asked for a new notebook.'),
       cells: z
         .array(z.strictObject({ type: z.enum(['code', 'markdown']).optional().describe('Default: code.'), source: z.string().max(200_000) }))
         .min(1)
@@ -383,7 +449,9 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     write: true,
     async run(args, c) {
       const p = await resolveProject(c, args.project, 'editor');
-      const added = await addCells(c.app, p.id, args.notebook, args.cells, args.after);
+      if (args.create && args.notebook === undefined) throw new ToolError('Give the name of the new notebook in `notebook`.');
+      const notebook = await resolveNotebook(c, p.id, args.notebook, args.after);
+      const added = await addCells(c.app, p.id, notebook, args.cells, args.after, args.create === true);
       const extra = { ...added, url: projectUrl(c, p.id) };
       if (!args.run) return extra;
       const code = added.cellIds.filter((_, i) => (args.cells[i]!.type ?? 'code') === 'code');
@@ -398,7 +466,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     description: 'Replaces the source of a notebook cell (or deletes the cell with delete: true).',
     input: z.strictObject({
       project: projectRef,
-      notebook: z.string().min(1).max(200),
+      notebook: notebookRef.describe('Notebook id or name. Default: the notebook that has the cell.'),
       cellId: z.string().min(1).max(100),
       source: z.string().max(200_000).optional(),
       delete: z.boolean().optional(),
@@ -407,7 +475,8 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     async run(args, c) {
       const p = await resolveProject(c, args.project, 'editor');
       if (args.source === undefined && !args.delete) throw new ToolError('Give source or delete: true');
-      await changeCell(c.app, p.id, args.notebook, args.cellId, args.delete ? { delete: true } : { source: args.source! });
+      const notebook = await resolveNotebook(c, p.id, args.notebook, args.cellId);
+      await changeCell(c.app, p.id, notebook, args.cellId, args.delete ? { delete: true } : { source: args.source! });
       return { ok: true };
     },
   });
@@ -419,14 +488,15 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
       'Runs cells of a notebook (default: all code cells, in order; it stops at the first error) and returns their outputs: text, errors and plots as images. Python runs in the browser of the user, so the project must be open there in WebVensim with the same account; the cells run as if the user pressed Run, and everybody sees the outputs.',
     input: z.strictObject({
       project: projectRef,
-      notebook: z.string().min(1).max(200).describe('Notebook id or name.'),
+      notebook: notebookRef.describe('Notebook id or name. Default: the notebook that has `cellIds`, else the one the user has open.'),
       cellIds: z.array(z.string().min(1).max(100)).max(500).optional().describe('Cells to run (default: all code cells).'),
       timeoutSeconds: runTimeout,
     }),
     write: true,
     async run(args, c) {
       const p = await resolveProject(c, args.project, 'editor');
-      return runContent(await runCells(c.app, c.user.id, p.id, args.notebook, args.cellIds, (args.timeoutSeconds ?? DEFAULT_RUN_TIMEOUT_S) * 1000));
+      const notebook = await resolveNotebook(c, p.id, args.notebook, args.cellIds?.[0]);
+      return runContent(await runCells(c.app, c.user.id, p.id, notebook, args.cellIds, (args.timeoutSeconds ?? DEFAULT_RUN_TIMEOUT_S) * 1000));
     },
   });
 

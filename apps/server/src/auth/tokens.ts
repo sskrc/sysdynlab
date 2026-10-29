@@ -60,6 +60,25 @@ function toDto(t: typeof apiTokens.$inferSelect) {
   };
 }
 
+const TOKEN_RE = /^wvt_[A-Za-z0-9_-]{20,100}$/;
+
+/** A token of `userId` given in full (e.g. to write it into a download); null if it is not theirs or expired. */
+export async function findUserToken(db: Db, userId: string, token: string): Promise<{ id: string; name: string; readOnly: boolean } | null> {
+  if (!TOKEN_RE.test(token)) return null;
+  const [row] = await db
+    .select({ id: apiTokens.id, name: apiTokens.name, readOnly: apiTokens.readOnly })
+    .from(apiTokens)
+    .where(
+      and(
+        eq(apiTokens.tokenHash, sha256Hex(token)),
+        eq(apiTokens.userId, userId),
+        or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date())),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
 /**
  * onRequest helper: authenticates `Authorization: Bearer wvt_...` when no
  * session cookie identified the user. Token requests have `req.sessionId === null`.
