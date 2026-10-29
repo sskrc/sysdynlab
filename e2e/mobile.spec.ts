@@ -177,3 +177,20 @@ test('a tool places on a tap, a double tap renames, and holding still on empty s
   await expect(page.getByTestId('selection-bar').getByRole('button', { name: 'Edit' })).toBeVisible();
   expect(await page.locator('[data-name="Inventory"]').count()).toBe(1);
 });
+
+test('a phone on its side opens the diagram alone, and the panels next to it', async ({ page }) => {
+  await page.setViewportSize({ width: 863, height: 360 });
+  await createProject(page, 'Side', /Population|人口/);
+  await expect(page.getByTestId('sheet')).toHaveCount(0);
+  // the diagram is fitted into the room it has, not shown tiny
+  expect(await canvasZoom(page)).toBeGreaterThan(0.4);
+  const before = (await canvas(page).boundingBox())!;
+
+  await page.getByRole('button', { name: 'Details', exact: true }).tap();
+  const sheet = (await page.getByTestId('sheet').boundingBox())!;
+  const after = (await canvas(page).boundingBox())!;
+  expect(sheet.x).toBeGreaterThanOrEqual(after.x + after.width - 1);
+  expect(after.height).toBe(before.height);
+  expect(after.width).toBeGreaterThan(before.width * 0.4);
+  await expect(page.getByTestId('sheet').getByRole('tab', { name: 'Inspect' })).toBeVisible();
+});

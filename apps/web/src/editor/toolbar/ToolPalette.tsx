@@ -1,7 +1,8 @@
 import { ChartLine, Hand, MousePointer2, Type } from 'lucide-react';
-import type { ComponentType, SVGProps } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/components/ui/tooltip';
+import { useCompact } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { useSessionState } from '../session/hooks';
 import { useUI, type Tool } from '../state/uiStore';
@@ -21,25 +22,50 @@ const TOOLS: { tool: Tool; icon: ComponentType<SVGProps<SVGSVGElement>>; key: st
   { tool: 'graph', icon: ChartLine as never, key: 'P', edit: true },
 ];
 
-/** The diagram's tools: a column on the left, or a row along the bottom of a phone's screen (scrolls when it does not fit). */
+/**
+ * The diagram's tools: a column on the left, or a row (along the bottom of a phone's screen, or at
+ * the top of a diagram too low for the column). A row that does not fit scrolls.
+ */
 export function ToolPalette({ horizontal }: { horizontal?: boolean }) {
   const { t } = useTranslation();
   const tool = useUI((s) => s.tool);
   const locked = useUI((s) => s.toolLocked);
   const readOnly = useSessionState((s) => s.readOnly);
+  const compact = useCompact();
+  const tools = TOOLS.filter((x) => (!readOnly || !x.edit) && !(compact && x.mouse));
+  const grouped = tools.some((x) => x.edit) && tools.some((x) => !x.edit);
+
+  // the column's height: buttons of 36px, 2px apart, the line between the groups, the padding
+  const columnHeight = tools.length * 38 - 2 + (grouped ? 9 : 0) + 10;
+  const ref = useRef<HTMLDivElement>(null);
+  const [low, setLow] = useState(false);
+  useLayoutEffect(() => {
+    const box = ref.current?.parentElement;
+    if (horizontal || !box) return;
+    const check = () => setLow(box.clientHeight < columnHeight);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [horizontal, columnHeight]);
+  const row = horizontal || low;
+
   return (
     <div
+      ref={ref}
       className={cn(
         'pointer-events-auto flex gap-0.5 rounded-2xl border border-border bg-surface/95 p-1 shadow-pop backdrop-blur',
-        horizontal ? 'scrollbar-none max-w-full overflow-x-auto' : 'flex-col',
+        row ? 'scrollbar-none max-w-full overflow-x-auto' : 'flex-col',
       )}
       role="toolbar"
       aria-label={t('tools.title')}
+      // a row at the top: the hints of the diagram go below it (DiagramCanvas)
+      data-tools-top={(low && !horizontal) || undefined}
     >
-      {TOOLS.filter((x) => (!readOnly || !x.edit) && !(horizontal && x.mouse)).map(({ tool: tl, icon: Icon, key, edit }, i, arr) => (
-        <div key={tl} className={cn(horizontal && 'flex shrink-0 items-center')}>
-          {edit && i > 0 && !arr[i - 1].edit && <div className={horizontal ? 'mx-1 h-6 w-px bg-border' : 'mx-1.5 my-1 h-px bg-border'} />}
-          <Tooltip content={t(`tools.${tl}`)} side="right" shortcut={key}>
+      {tools.map(({ tool: tl, icon: Icon, key, edit }, i, arr) => (
+        <div key={tl} className={cn(row && 'flex shrink-0 items-center')}>
+          {edit && i > 0 && !arr[i - 1].edit && <div className={row ? 'mx-1 h-6 w-px bg-border' : 'mx-1.5 my-1 h-px bg-border'} />}
+          <Tooltip content={t(`tools.${tl}`)} side={row ? 'bottom' : 'right'} shortcut={key}>
             <button
               type="button"
               aria-label={t(`tools.${tl}`)}

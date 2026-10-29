@@ -28,7 +28,7 @@ function done(): boolean {
 }
 
 /** Small dismissible step-by-step introduction shown to first-time editors. */
-export function Onboarding() {
+export function Onboarding({ className }: { className?: string }) {
   const { t } = useTranslation();
   const readOnly = useSessionState((s) => s.readOnly);
   const compact = useCompact();
@@ -46,7 +46,7 @@ export function Onboarding() {
   const id = STEPS[step];
   return (
     <div
-      className="pointer-events-auto w-80 max-w-full rounded-2xl border border-border bg-surface p-4 shadow-pop"
+      className={cn('scrollbar-thin pointer-events-auto max-h-full w-80 max-w-full overflow-y-auto rounded-2xl border border-border bg-surface p-4 shadow-pop', className)}
       style={{ animation: 'popIn 160ms ease-out' }}
       role="dialog"
       aria-label={t('tour.title')}

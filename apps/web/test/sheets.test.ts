@@ -19,13 +19,14 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void storage.delete(k),
 });
 
-const { useUI, loadUIPrefs, startPersistingUIPrefs, notebookSplitShown } = await import('../src/editor/state/uiStore');
+const { useUI, loadUIPrefs, startPersistingUIPrefs, notebookSplitShown, setCompactLayout } = await import('../src/editor/state/uiStore');
 const PREFS = 'wv-editor-prefs-v2';
 const prefs = () => JSON.parse(storage.get(PREFS) ?? '{}') as Record<string, unknown>;
 
 beforeEach(() => {
   storage.clear();
   compact = false;
+  setCompactLayout(false);
   useUI.setState({ rightOpen: false, bottomOpen: false, notebookId: null, notebookSplit: false });
 });
 
@@ -62,6 +63,26 @@ describe('panels on a phone', () => {
     compact = false;
     loadUIPrefs();
     expect(useUI.getState()).toMatchObject({ rightOpen: true, bottomOpen: true });
+  });
+
+  it('start closed on a phone’s first visit too (no preferences yet)', () => {
+    useUI.setState({ rightOpen: true, bottomOpen: true });
+    compact = true;
+    loadUIPrefs();
+    expect(useUI.getState()).toMatchObject({ rightOpen: false, bottomOpen: false });
+  });
+
+  it('close when a window becomes small, and come back when it is large again', () => {
+    useUI.setState({ rightOpen: true, bottomOpen: false });
+    compact = true;
+    setCompactLayout(true);
+    expect(useUI.getState()).toMatchObject({ rightOpen: false, bottomOpen: false });
+    useUI.getState().set({ bottomOpen: true });
+    setCompactLayout(true);
+    expect(useUI.getState().bottomOpen).toBe(true);
+    compact = false;
+    setCompactLayout(false);
+    expect(useUI.getState()).toMatchObject({ rightOpen: true, bottomOpen: false });
   });
 
   it('never put a notebook next to the diagram', () => {

@@ -132,6 +132,24 @@ useUI.subscribe((s, prev) => {
   else useUI.setState({ bottomOpen: false });
 });
 
+/**
+ * The large layout's panels while the editor is compact (a phone, or a window made small): the
+ * compact layout starts with the diagram alone, and the large layout gets its panels back.
+ */
+let largePanels: PanelVisibility | null = null;
+
+/** Follows a switch between the compact and the large layout (EditorLayout calls it when the screen changes). */
+export function setCompactLayout(compact: boolean): void {
+  const s = useUI.getState();
+  if (compact && !largePanels) {
+    largePanels = { bottomOpen: s.bottomOpen, rightOpen: s.rightOpen };
+    useUI.setState({ bottomOpen: false, rightOpen: false });
+  } else if (!compact && largePanels) {
+    useUI.setState(largePanels);
+    largePanels = null;
+  }
+}
+
 /** Whether a notebook is shown next to the diagram (never on a phone: there is no room). */
 export function notebookSplitShown(s: Pick<UIState, 'notebookSplit'>, compact = isCompact()): boolean {
   return s.notebookSplit && !compact;
@@ -152,21 +170,24 @@ const PERSISTED = [
 ] as const;
 
 export function loadUIPrefs(): void {
+  let prefs: Record<string, unknown> = {};
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return;
-    const prefs = JSON.parse(raw) as Record<string, unknown>;
-    const patch: Record<string, unknown> = {};
-    for (const k of PERSISTED) if (k in prefs) patch[k] = prefs[k];
-    // the editor opens on the diagram; `notebookPanels` belong to a notebook shown alone
-    const nb = prefs.notebookPanels as Partial<PanelVisibility> | undefined;
-    patch.otherPanels = { bottomOpen: nb?.bottomOpen === true, rightOpen: nb?.rightOpen === true };
-    activeLayout = 'diagram';
-    // a phone opens on the diagram alone; the panels are a tap away
-    if (isCompact()) Object.assign(patch, { bottomOpen: false, rightOpen: false, otherPanels: { bottomOpen: false, rightOpen: false } });
-    useUI.setState({ ...patch, notebookId: null });
+    prefs = (JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Record<string, unknown> | null) ?? {};
   } catch {
-    /* ignore */
+    /* none (yet), or unreadable */
+  }
+  const patch: Record<string, unknown> = {};
+  for (const k of PERSISTED) if (k in prefs) patch[k] = prefs[k];
+  // the editor opens on the diagram; `notebookPanels` belong to a notebook shown alone
+  const nb = prefs.notebookPanels as Partial<PanelVisibility> | undefined;
+  patch.otherPanels = { bottomOpen: nb?.bottomOpen === true, rightOpen: nb?.rightOpen === true };
+  activeLayout = 'diagram';
+  largePanels = null;
+  useUI.setState({ ...patch, notebookId: null });
+  // a phone opens on the diagram alone, also the first time (without preferences): the panels are a tap away
+  if (isCompact()) {
+    setCompactLayout(true);
+    useUI.setState({ otherPanels: { bottomOpen: false, rightOpen: false } });
   }
 }
 

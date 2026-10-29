@@ -98,3 +98,24 @@ test('graphs and tables can be placed on the diagram', async ({ page }) => {
   await page.getByRole('radio', { name: 'Table' }).click();
   await expect(page.locator('svg.touch-none text', { hasText: /^Time$/ })).toBeVisible();
 });
+
+test('in a low window the tools and the panels leave the diagram its room', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  const tools = page.getByRole('toolbar', { name: 'Tools' });
+  const results = (await page.getByRole('tab', { name: 'Graph' }).boundingBox())!;
+  // the column does not fit: the tools become a row at the top, all visible, above the results panel
+  await expect.poll(async () => (await tools.boundingBox())!.width).toBeGreaterThan((await tools.boundingBox())!.height * 3);
+  const tb = (await tools.boundingBox())!;
+  expect(tb.y + tb.height).toBeLessThan(results.y);
+  await expect(tools.getByRole('button', { name: 'Graph / table' })).toBeInViewport({ ratio: 1 });
+  // the hint of a tool goes below the row
+  await tools.getByRole('button', { name: 'Arrow (causal link)' }).click();
+  const hint = (await page.getByText('Drag from a variable to another').boundingBox())!;
+  expect(hint.y).toBeGreaterThan(tb.y + tb.height);
+  // the results panel takes at most half of the editor
+  expect((await page.locator('svg.touch-none').first().boundingBox())!.height).toBeGreaterThan(150);
+
+  // high enough again: the column
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => (await tools.boundingBox())!.height).toBeGreaterThan((await tools.boundingBox())!.width * 3);
+});

@@ -1,11 +1,11 @@
 import { X } from 'lucide-react';
-import { Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '@/components/ui/misc';
-import { useCompact } from '@/lib/media';
+import { useCompact, useMediaQuery } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { DiagramCanvas } from './canvas/DiagramCanvas';
-import { notebookSplitShown, useUI } from './state/uiStore';
+import { notebookSplitShown, setCompactLayout, useUI } from './state/uiStore';
 import { ToolPalette } from './toolbar/ToolPalette';
 import { TopBar } from './toolbar/TopBar';
 import { ViewTabs } from './toolbar/ViewTabs';
@@ -27,6 +27,8 @@ export function EditorLayout() {
   const notebookId = useUI((s) => s.notebookId);
   const features = useFeatures();
   const compact = useCompact();
+  // a phone on its side: the panel goes next to the diagram, not below it
+  const sideSheet = useMediaQuery('(orientation: landscape)');
   const split = useUI((s) => notebookSplitShown(s, compact));
   const notebookWidth = useUI((s) => s.notebookWidth);
   const notebookExists = useNotebookDoc((s) => !!notebookId && s.list.some((n) => n.id === notebookId));
@@ -42,10 +44,8 @@ export function EditorLayout() {
     session.setPresence({ layout: !notebook ? 'diagram' : split ? 'split' : 'notebook' });
   }, [session, notebook, split]);
 
-  // a window that became small keeps one sheet
-  useEffect(() => {
-    if (compact && useUI.getState().rightOpen && useUI.getState().bottomOpen) useUI.getState().set({ bottomOpen: false });
-  }, [compact]);
+  // a window that became small starts with the diagram alone (and gets its panels back when large again)
+  useLayoutEffect(() => setCompactLayout(compact), [compact]);
 
   const notebookView = notebook && (
     <Suspense
@@ -65,29 +65,32 @@ export function EditorLayout() {
       // the page itself never zooms: the diagram has its own pinch zoom
       <div className="flex h-full flex-col overflow-hidden bg-bg [touch-action:pan-x_pan-y]">
         <TopBar />
-        <div className="relative min-h-0 flex-1">
-          {notebookView || (
-            <>
-              <DiagramCanvas viewId={viewId} />
-              <div className="pointer-events-none absolute top-2 right-2 z-10">
-                <ZoomControls compact />
-              </div>
-              <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex justify-center">
-                <ToolPalette horizontal />
-              </div>
-              {features.tour && (
-                <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex justify-center">
-                  <Onboarding />
+        <div className={cn('flex min-h-0 flex-1', !sideSheet && 'flex-col')}>
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+            {notebookView || (
+              <>
+                <DiagramCanvas viewId={viewId} />
+                <div className="pointer-events-none absolute top-2 right-2 z-10">
+                  <ZoomControls compact />
                 </div>
-              )}
-            </>
+                <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex justify-center">
+                  <ToolPalette horizontal />
+                </div>
+                {features.tour && (
+                  // above the tools; a phone on its side is low, the tour takes its width instead
+                  <div className="pointer-events-none absolute inset-x-2 top-2 bottom-16 z-20 flex items-start justify-center">
+                    <Onboarding className={sideSheet ? 'w-[34rem] p-3' : undefined} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          {sheet && (
+            <Sheet side={sideSheet} onClose={() => useUI.getState().set(sheet === 'right' ? { rightOpen: false } : { bottomOpen: false })}>
+              {sheet === 'right' ? <RightPanel /> : <ResultsPanel />}
+            </Sheet>
           )}
         </div>
-        {sheet && (
-          <Sheet onClose={() => useUI.getState().set(sheet === 'right' ? { rightOpen: false } : { bottomOpen: false })}>
-            {sheet === 'right' ? <RightPanel /> : <ResultsPanel />}
-          </Sheet>
-        )}
         <ViewTabs />
       </div>
     );
@@ -100,16 +103,18 @@ export function EditorLayout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1">
             {(!notebook || split) && (
-              <div className="relative min-w-0 flex-1">
+              // the tools and the tour stay inside the diagram's area, however low the window
+              <div className="group relative min-w-0 flex-1 overflow-hidden">
                 <DiagramCanvas viewId={viewId} />
-                <div className="pointer-events-none absolute top-3 left-3 z-10">
+                <div className="pointer-events-none absolute top-3 right-3 bottom-3 left-3 z-10 flex items-start">
                   <ToolPalette />
                 </div>
                 <div className="pointer-events-none absolute right-3 bottom-3 z-10">
                   <ZoomControls />
                 </div>
                 {features.tour && (
-                  <div className="pointer-events-none absolute bottom-3 left-[72px] z-10">
+                  // next to the column of tools, or below their row
+                  <div className="pointer-events-none absolute top-3 bottom-3 left-[72px] z-10 flex items-end group-has-[[data-tools-top]]:top-16 group-has-[[data-tools-top]]:left-3">
                     <Onboarding />
                   </div>
                 )}
@@ -134,7 +139,8 @@ export function EditorLayout() {
                 direction="vertical"
                 onResize={(d) => useUI.getState().set({ bottomHeight: clampSize(bottomHeight - d, 140, window.innerHeight - 220) })}
               />
-              <div style={{ height: bottomHeight }} className="shrink-0 border-t border-border bg-surface">
+              {/* a low window keeps half of its height for the diagram */}
+              <div style={{ height: bottomHeight, maxHeight: '50%' }} className="shrink-0 border-t border-border bg-surface">
                 <ResultsPanel />
               </div>
             </>
@@ -157,54 +163,71 @@ export function EditorLayout() {
 }
 
 /**
- * A panel on a phone: slides up from the bottom over part of the diagram. Its grip resizes it;
- * pulling it almost all the way down closes it.
+ * A panel on a phone: slides up from the bottom over part of the diagram, or in from the right
+ * when the phone is on its side. Its grip resizes it; pulling it almost all the way closes it.
  */
-function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+function Sheet({ side, children, onClose }: { side: boolean; children: ReactNode; onClose: () => void }) {
   const { t } = useTranslation();
   const size = useUI((s) => s.sheetSize);
   const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ bottom: number; total: number } | null>(null);
-  const sizeAt = (clientY: number) => {
+  // the sheet's outer edge and the space it shares with the diagram
+  const drag = useRef<{ edge: number; total: number } | null>(null);
+  const sizeAt = (e: { clientX: number; clientY: number }) => {
     const d = drag.current!;
-    return (d.bottom - clientY) / d.total;
+    return (d.edge - (side ? e.clientX : e.clientY)) / d.total;
   };
+  const close = (
+    <button
+      className="flex size-8 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
+      onClick={onClose}
+      aria-label={t('panels.close')}
+    >
+      <X className="size-4" />
+    </button>
+  );
   return (
     <div
       ref={ref}
-      style={{ height: `${size * 100}%` }}
-      className="relative z-20 flex min-h-0 shrink-0 flex-col rounded-t-2xl border-t border-border bg-surface shadow-pop"
+      style={side ? { width: `${size * 100}%` } : { height: `${size * 100}%` }}
+      className={cn(
+        'relative z-20 flex shrink-0 border-border bg-surface shadow-pop',
+        side ? 'min-w-0 rounded-l-2xl border-l' : 'min-h-0 flex-col rounded-t-2xl border-t',
+      )}
       data-testid="sheet"
     >
       <div
         role="separator"
-        aria-orientation="horizontal"
-        className="flex h-7 shrink-0 cursor-row-resize touch-none items-center justify-center"
+        aria-orientation={side ? 'vertical' : 'horizontal'}
+        className={cn('flex shrink-0 touch-none items-center justify-center', side ? 'w-4 cursor-col-resize' : 'h-7 cursor-row-resize')}
         onPointerDown={(e) => {
-          const el = ref.current!;
+          const box = ref.current!.getBoundingClientRect();
+          const all = ref.current!.parentElement!.getBoundingClientRect();
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { bottom: el.getBoundingClientRect().bottom, total: el.parentElement!.getBoundingClientRect().height };
+          drag.current = side ? { edge: box.right, total: all.width } : { edge: box.bottom, total: all.height };
         }}
         onPointerMove={(e) => {
-          if (drag.current) useUI.getState().set({ sheetSize: clampSize(sizeAt(e.clientY), 0.2, 0.9) });
+          if (drag.current) useUI.getState().set({ sheetSize: clampSize(sizeAt(e), 0.2, 0.9) });
         }}
         onPointerUp={(e) => {
           if (!drag.current) return;
-          if (sizeAt(e.clientY) < 0.12) onClose();
+          if (sizeAt(e) < 0.12) onClose();
           drag.current = null;
         }}
         onPointerCancel={() => (drag.current = null)}
       >
-        <div className="h-1 w-10 rounded-full bg-border-strong" />
+        <div className={cn('rounded-full bg-border-strong', side ? 'h-10 w-1' : 'h-1 w-10')} />
       </div>
-      <button
-        className="absolute top-0 right-1.5 z-10 flex size-8 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
-        onClick={onClose}
-        aria-label={t('panels.close')}
-      >
-        <X className="size-4" />
-      </button>
-      <div className="min-h-0 flex-1">{children}</div>
+      {side ? (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 justify-end px-1.5 pt-1">{close}</div>
+          <div className="min-h-0 flex-1">{children}</div>
+        </div>
+      ) : (
+        <>
+          <div className="absolute top-0 right-1.5 z-10">{close}</div>
+          <div className="min-h-0 flex-1">{children}</div>
+        </>
+      )}
     </div>
   );
 }

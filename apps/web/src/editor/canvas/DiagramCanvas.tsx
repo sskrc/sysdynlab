@@ -47,6 +47,8 @@ const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_SLOP = 24;
 /** A finger hits elements this far away (screen pixels): fingers are less precise than a mouse. */
 const TOUCH_HIT_SLOP = 14;
+/** A canvas smaller than this (pixels) has no room yet: it fits the diagram once it grows. */
+const MIN_FIT_SIZE = 60;
 
 const geomCache = new WeakMap<SketchElement, { name?: string; g: ElementGeometry }>();
 function geomOf(el: SketchElement, name: string | undefined): ElementGeometry {
@@ -199,7 +201,8 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
         setViewport({ x: r.width / 2, y: r.height / 2, zoom: 1 });
         return;
       }
-      const pad = 48;
+      // a small canvas (a phone on its side, a low window) keeps a smaller margin
+      const pad = Math.min(48, Math.min(r.width, r.height) * 0.1);
       const zoom = Math.max(MIN_ZOOM, Math.min(maxZoom, (r.width - pad * 2) / Math.max(b.w, 1), (r.height - pad * 2) / Math.max(b.h, 1)));
       setViewport({ x: r.width / 2 - (b.x + b.w / 2) * zoom, y: r.height / 2 - (b.y + b.h / 2) * zoom, zoom });
     },
@@ -238,6 +241,24 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     [geoms, setViewport],
   );
 
+  // initial fit when the view has no stored viewport; a canvas with (almost) no room yet, e.g. a
+  // frame that is still being sized, fits once it has some
+  const fittedRef = useRef<string | null>(null);
+  const fitLater = useRef<string | null>(null);
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+  const viewIdRef = useRef(viewId);
+  viewIdRef.current = viewId;
+  useLayoutEffect(() => {
+    if (fittedRef.current === viewId) return;
+    fittedRef.current = viewId;
+    fitLater.current = null;
+    if (useUI.getState().viewports[viewId]) return;
+    const el = svgRef.current;
+    if (el && (el.clientWidth < MIN_FIT_SIZE || el.clientHeight < MIN_FIT_SIZE)) fitLater.current = viewId;
+    else fit(1);
+  }, [viewId, fit]);
+
   // When the canvas gets smaller (a phone's panel slides up over it), the selected element stays in sight.
   const keepInSight = useRef<() => void>(() => {});
   keepInSight.current = () => {
@@ -259,18 +280,15 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
       const shrunk = el.clientWidth < size.w || el.clientHeight < size.h;
       size = { w: el.clientWidth, h: el.clientHeight };
       if (shrunk) keepInSight.current();
+      else if (fitLater.current === viewIdRef.current && el.clientWidth >= MIN_FIT_SIZE && el.clientHeight >= MIN_FIT_SIZE) {
+        fitLater.current = null;
+        // unless the diagram was moved meanwhile
+        if (!useUI.getState().viewports[viewIdRef.current]) fitRef.current(1);
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-
-  // initial fit when the view has no stored viewport
-  const fittedRef = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (fittedRef.current === viewId) return;
-    if (!useUI.getState().viewports[viewId]) fit(1);
-    fittedRef.current = viewId;
-  }, [viewId, fit]);
 
   // An empty view follows the first content that arrives from elsewhere (a collaborator, or an
   // AI assistant building the model through the API) until the user works with the canvas.
@@ -1386,7 +1404,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
         <div
           className={cn(
             'pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-fg/85 px-3 py-1 text-center text-xs text-bg shadow-pop',
-            compact ? 'top-14 w-max max-w-[calc(100%-24px)]' : 'top-3',
+            compact ? 'top-14 w-max max-w-[calc(100%-24px)]' : 'top-3 group-has-[[data-tools-top]]:top-16',
           )}
         >
           {tool === 'connector' ? t(coarse ? 'canvas.hintConnectorTouch' : 'canvas.hintConnector') : t('canvas.hintFlow')}
