@@ -160,3 +160,24 @@ test('the embedded editor opens, simulates, saves and takes changes made elsewhe
 
   expect(problems).toEqual([]);
 });
+
+test('in a frame as narrow as a phone, the embedded editor takes the phone layout', async ({ page }) => {
+  // the frame is the editor's screen: the page gives it the size of its box and does not scale it
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto(`${origin}/host.html`);
+  await next(page, 'wv:ready');
+  await send(page, { type: 'wv:load', name: 'population.mdl' }, POPULATION);
+  await next(page, 'wv:loaded');
+  const frame = editorFrame(page);
+  await expect(frame.locator('[data-name="Population"]').first()).toBeVisible();
+
+  // the tools in a row below the diagram, nothing wider than the frame
+  const tools = (await frame.getByRole('toolbar', { name: 'Tools' }).boundingBox())!;
+  expect(tools.width).toBeGreaterThan(tools.height);
+  expect(await frame.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // what the top bar has no room for is in its menu (the first "More"; the view tabs have one too), without what needs the server
+  await frame.getByRole('button', { name: 'More' }).first().click();
+  await expect(frame.getByRole('menuitem', { name: 'Simulation settings' })).toBeVisible();
+  await expect(frame.getByRole('menuitem', { name: 'Share' })).toHaveCount(0);
+});

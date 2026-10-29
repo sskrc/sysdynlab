@@ -65,6 +65,11 @@ notebooks' interrupt).
 
 `embed.html?theme=dark&lang=ja` gives the first paint the page's look.
 
+Give the frame the size of its box and do not scale it: the editor lays itself out for its own
+window. A frame narrower than 768px (or lower than 500px on a touch screen) gets the phone
+layout — the diagram on the whole frame, the tools along the bottom, the panels as sheets
+(`apps/web/src/lib/media.ts`).
+
 ## Protocol `wv-embed/1`
 
 `postMessage` between the page and the frame (`apps/web/src/embed/protocol.ts` has the types).
@@ -135,7 +140,8 @@ async function save() {
 `e2e/embed.spec.ts` serves the built files with the policies above, frames them from a page
 that speaks the protocol and checks loading, simulation in the worker, editing, saving,
 changes made elsewhere, Ctrl+S, read-only, theme and language — and that the console has no
-error (a policy violation would show there). `apps/web/test/embeddedFile.test.ts` and
+error (a policy violation would show there) — and that a frame as narrow as a phone gets the
+phone layout. `apps/web/test/embeddedFile.test.ts` and
 `packages/edit/test/align.test.ts` cover the dirty state and the patches.
 
 ---
@@ -148,3 +154,5 @@ error (a policy violation would show there). `apps/web/test/embeddedFile.test.ts
 > 外で変わったファイルは `wv:external-change` で渡すと、名前などで要素を対応づけて差分だけを当てます
 > （未保存の他の変更・選択・取り消しの履歴は残ります）。CSP はシミュレーションの Worker
 > （`assets/sim-worker-*.js`）だけに `'unsafe-eval'` が要り、通信は一切しません（`connect-src 'none'`）。
+> iframe は箱の大きさのまま渡し、外から縮めないでください。幅 768px 未満（タッチ画面では高さ 500px 未満も）では
+> エディタが自分でスマートフォン向けの配置になります。
