@@ -39,6 +39,12 @@ services:
       OIDC_AUTHENTIK_TRUST_EMAIL: ${OIDC_AUTHENTIK_TRUST_EMAIL:-false}
       # Any other providers as JSON (e.g. direct Google login)
       OIDC_PROVIDERS: ${OIDC_PROVIDERS:-}
+      # Optional AI features (assistant, equation predictions) through an AI-Router
+      AI_ROUTER_URL: ${AI_ROUTER_URL:-}
+      AI_ROUTER_TOKEN: ${AI_ROUTER_TOKEN:-}
+      AI_ROUTER_MODEL: ${AI_ROUTER_MODEL:-}
+      AI_ROUTER_SUGGEST_MODEL: ${AI_ROUTER_SUGGEST_MODEL:-}
+      AI_SUGGEST: ${AI_SUGGEST:-true}
     ports:
       - "${APP_PORT:-4000}:4000"
 

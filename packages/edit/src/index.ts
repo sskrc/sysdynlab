@@ -6,3 +6,5 @@ export * from './layout';
 export * from './apply';
 export * from './describe';
 export * from './align';
+export * from './assistant';
+export * from './modelText';

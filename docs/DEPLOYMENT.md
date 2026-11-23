@@ -172,6 +172,42 @@ API はセッション Cookie に加えてページだけが読める証明 (`wv
 ヘッダーで送る) を要求するため、ノートブックのコードからログイン中のユーザーとして
 API を呼ぶことはできません。
 
+### 7. AI 機能 (AI-Router、任意)
+
+[AI-Router](https://github.com/sskrc/ai-router) を設定すると、エディタに 2 つの AI 機能が加わります。
+設定しなければ AI の画面は出ず、ほかの機能は何も変わりません。
+
+- **AI アシスタント** (右パネルの「AI」タブ、上部の「AI」ボタン): 開いているモデルについて質問したり、
+  「出生率を追加して」のように指示したりできます。AI は開いているモデルを直接編集し
+  (変数・フロー・矢印・設定など、編集 API と同じ操作)、シミュレーションやループ分析の結果も読みます。
+  編集は操作した人の 1 回の変更として記録されるので、Ctrl+Z や会話の「元に戻す」で戻せます。
+  閲覧者には編集の道具を渡しません。
+- **式の予測**: 変数の式・初期値を入力中、AI が候補を灰色で表示します (Tab で採用、Esc で非表示)。
+  変数名・単位・入ってくる矢印・モデル全体から予測し、モデルに無い名前を使う候補や構文の誤った候補は表示しません。
+  各ユーザーが AI タブで切り替えられます。
+
+設定 (どちらも必要):
+
+```bash
+AI_ROUTER_URL=http://<AI-Router のホスト>:28090   # AI-Router の公開 URL
+AI_ROUTER_TOKEN=air_...                          # AI-Router のアプリ用トークン
+# 任意
+AI_ROUTER_MODEL=gemma                            # GET /v1/models の id。未設定ならツールを呼べる最初のモデル
+AI_ROUTER_SUGGEST_MODEL=small                    # 式の予測用 (小さく速いモデル)。未設定なら AI_ROUTER_MODEL
+AI_SUGGEST=false                                 # 式の予測を止める (アシスタントは残る)
+```
+
+- トークンは AI-Router の管理者が作ります。方針の `services` に `llm` があれば足ります
+  (`AI_ROUTER_APP_TOKENS = "webvensim:app"` で作る `app` 型でも可)。アシスタント用のモデルは
+  ツール呼び出し (`tools: true`) ができるものを選んでください。
+- 通信は WebVensim のサーバーから AI-Router へだけ行います。ブラウザは AI-Router の URL もトークンも知りません。
+  リクエストには `X-AI-End-User` (ユーザー ID) と `X-AI-Priority: interactive` を付けます。
+- AI に送るのは、開いているモデルの内容 (変数名・式・単位・説明)、選択中の変数名と会話です。
+  外部の API (`external: true` のモデル) を使う場合は、画面に注意を表示します。
+- 1 ユーザーあたりの上限: アシスタント 400 リクエスト/時、予測 1500 リクエスト/時。
+  API トークン (`wvt_...`) からは使えません (スクリプトや外部の AI は MCP サーバーを使います)。
+- AI-Router が止まっている・混んでいるときは、AI タブにその旨を表示するだけで、ほかの機能は動き続けます。
+
 ### 環境変数一覧
 
 | 変数 | 既定値 | 説明 |
@@ -190,6 +226,10 @@ API を呼ぶことはできません。
 | `WEB_DIST` | – | ビルド済み SPA のディレクトリ (Docker では設定済み) |
 | `TRUST_PROXY` | `false` | X-Forwarded-* を信頼 |
 | `LOG_LEVEL` | `info` | ログレベル |
+| `AI_ROUTER_URL` / `AI_ROUTER_TOKEN` | – | AI 機能に使う AI-Router の URL とトークン (両方設定すると有効) |
+| `AI_ROUTER_MODEL` | ツールを呼べる最初のモデル | AI アシスタントのモデル |
+| `AI_ROUTER_SUGGEST_MODEL` | `AI_ROUTER_MODEL` | 式の予測のモデル |
+| `AI_SUGGEST` | `true` | 式の予測 |
 
 ---
 
@@ -330,5 +370,25 @@ Security: notebook code — possibly written by a collaborator — runs in the b
 runs it. The API requires, besides the session cookie, a proof only the page can read (the
 `wv_csrf` cookie sent as `X-WV-CSRF` header), so notebook code cannot call the API as the
 signed-in user.
+
+### 7. AI features (AI-Router, optional)
+
+With an [AI-Router](https://github.com/sskrc/ai-router) configured, the editor gets two AI features; without
+one, no AI UI is shown and nothing else changes.
+
+- **AI assistant** ("AI" tab of the side panel, "AI" button in the top bar): ask about the open model or tell it
+  what to change. It edits the open model directly (the operations of the editing API), and reads simulation
+  and loop results. Each edit is one undo step of the user (Ctrl+Z, or "Undo" in the conversation). Viewers get
+  no editing tool.
+- **Equation predictions**: while a user writes an equation or initial value, the AI proposes one in grey
+  (Tab accepts, Esc hides). Predictions that do not parse or use names the model does not have are not shown.
+  Each user can turn them off in the AI tab.
+
+Settings: `AI_ROUTER_URL` and `AI_ROUTER_TOKEN` (both required), optionally `AI_ROUTER_MODEL` (an id of
+`GET /v1/models`; default: the first model that can call tools), `AI_ROUTER_SUGGEST_MODEL` (a small, fast model
+for predictions; default: `AI_ROUTER_MODEL`) and `AI_SUGGEST=false` (no predictions). The token needs the `llm`
+service in its AI-Router policy. Only the WebVensim server talks to the AI-Router; browsers never see its URL or
+token. What is sent: the open model (names, equations, units, documentation), the selected variables and the
+conversation. Limits per user: 400 assistant requests and 1500 predictions per hour; API tokens cannot use them.
 
 See the table in the Japanese section for all environment variables.

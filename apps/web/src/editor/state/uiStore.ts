@@ -9,7 +9,7 @@ export interface Viewport {
   zoom: number;
 }
 
-export type RightTab = 'inspect' | 'model' | 'analysis' | 'synthesim';
+export type RightTab = 'inspect' | 'model' | 'analysis' | 'synthesim' | 'ai';
 export type BottomTab = 'graph' | 'table' | 'strip' | 'runs' | 'sensitivity' | 'optimize' | `plugin:${string}`;
 
 export interface PanelVisibility {

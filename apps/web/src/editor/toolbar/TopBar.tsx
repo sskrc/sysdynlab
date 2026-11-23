@@ -23,6 +23,7 @@ import {
   Settings2,
   Share2,
   Sheet,
+  Sparkles,
   Undo2,
   UserCog,
   Zap,
@@ -105,6 +106,7 @@ export function TopBar() {
         {features.server && <ConnectionIndicator />}
         {!readOnly && <UndoRedo compact />}
         <DiagnosticsBadge compact />
+        {features.ai && <AiButton compact />}
         <RunControls compact />
         <MoreMenu onOpen={setDialog} readOnly={readOnly} projectName={project.name} history={features.server} compact />
         <Dialog open={dialog === 'simSettings'} onOpenChange={(o) => setDialog(o ? 'simSettings' : null)} title={t('sim.settings')} size="sm">
@@ -134,6 +136,7 @@ export function TopBar() {
       <div className="mx-1 h-5 w-px bg-border" />
       <RunControls />
       {features.notebooks && <PythonButton />}
+      {features.ai && <AiButton />}
 
       <div className="flex-1" />
 
@@ -409,6 +412,33 @@ function useNotebookToggle() {
     if (id) useUI.getState().set({ notebookId: id });
   };
   return { open: !!notebookId, disabled: readOnly && !list.length, toggle };
+}
+
+/** Opens (or closes) the AI assistant in the side panel. */
+function AiButton({ compact }: { compact?: boolean }) {
+  const { t } = useTranslation();
+  const open = useUI((s) => s.rightOpen && s.rightTab === 'ai');
+  const toggle = () => useUI.getState().set(open ? { rightOpen: false } : { rightOpen: true, rightTab: 'ai', ...(compact ? { bottomOpen: false } : {}) });
+  if (compact) {
+    return (
+      <button
+        onClick={toggle}
+        data-testid="ai-button"
+        aria-label={t('ai.open')}
+        className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-surface-2', open && 'bg-primary-soft text-primary')}
+      >
+        <Sparkles className="size-4" />
+      </button>
+    );
+  }
+  return (
+    <Tooltip content={t('ai.open')} side="bottom">
+      <Button variant="ghost" size="sm" data-testid="ai-button" className={cn('h-8', open && 'bg-primary-soft text-primary hover:bg-primary-soft')} onClick={toggle}>
+        <Sparkles />
+        <span className="hidden md:inline">AI</span>
+      </Button>
+    </Tooltip>
+  );
 }
 
 function PythonButton() {

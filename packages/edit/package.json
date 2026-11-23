@@ -11,7 +11,9 @@
     "./refactor": "./src/refactor.ts",
     "./terms": "./src/terms.ts",
     "./layout": "./src/layout.ts",
-    "./align": "./src/align.ts"
+    "./align": "./src/align.ts",
+    "./assistant": "./src/assistant.ts",
+    "./model-text": "./src/modelText.ts"
   },
   "scripts": {
     "test": "vitest run",

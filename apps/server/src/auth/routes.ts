@@ -37,6 +37,8 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext) {
     local: config.authLocal,
     registration: config.authLocal && config.authRegistration,
     oidc: oidc.providers,
+    /** the optional AI features (assistant, equation predictions) through an AI-Router */
+    ai: config.ai ? { suggest: config.ai.suggest } : null,
   }));
 
   app.post('/api/auth/register', async (req, reply) => {

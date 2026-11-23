@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { useMe } from '@/auth/auth';
+import { useAuthConfig, useMe } from '@/auth/auth';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/misc';
 import i18n from '@/i18n';
@@ -31,8 +31,10 @@ export default function EditorPage() {
   const { data: me } = useMe();
   const { t } = useTranslation();
   const project = useQuery({ queryKey: ['project', projectId], queryFn: () => api.project(projectId), retry: false });
+  // whether the server offers the AI features (without the answer, the editor starts without them)
+  const authConfig = useAuthConfig();
 
-  if (project.isLoading || !me) return <CenteredSpinner label={t('editor.loading')} />;
+  if (project.isLoading || !me || authConfig.isLoading) return <CenteredSpinner label={t('editor.loading')} />;
   // keep the editor (and unsynced local edits) when a background refetch fails
   if (!project.data) {
     const notFound = project.error instanceof ApiError && (project.error.status === 404 || project.error.status === 403);
@@ -50,7 +52,8 @@ export default function EditorPage() {
       </div>
     );
   }
-  return <EditorSessionHost key={projectId} project={project.data} user={me} />;
+  const ai = authConfig.data?.ai;
+  return <EditorSessionHost key={projectId} project={project.data} user={me} features={{ ...APP_FEATURES, ai: !!ai, aiSuggest: !!ai?.suggest }} />;
 }
 
 function CenteredSpinner({ label }: { label?: string }) {
@@ -62,7 +65,7 @@ function CenteredSpinner({ label }: { label?: string }) {
   );
 }
 
-function EditorSessionHost({ project, user }: { project: ProjectSummary; user: User }) {
+function EditorSessionHost({ project, user, features }: { project: ProjectSummary; user: User; features: EditorFeatures }) {
   const qc = useQueryClient();
   const onSession = ({ session, notebooks }: EditorContextValue) =>
     session.onNotice((n) => {
@@ -91,7 +94,7 @@ function EditorSessionHost({ project, user }: { project: ProjectSummary; user: U
       // the session lives as long as the project id and the user
       key={user.id}
       project={project}
-      features={APP_FEATURES}
+      features={features}
       createSession={() => new CollabSession(project.id, user, project.role)}
       onSession={onSession}
     />

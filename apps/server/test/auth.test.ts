@@ -13,7 +13,7 @@ afterAll(async () => {
 describe('auth', () => {
   it('reports config', async () => {
     const res = await server.app.inject({ method: 'GET', url: '/api/auth/config' });
-    expect(res.json()).toEqual({ local: true, registration: true, oidc: [] });
+    expect(res.json()).toEqual({ local: true, registration: true, oidc: [], ai: null });
   });
 
   it('registers, reads me, logs out and logs back in', async () => {

@@ -8,7 +8,8 @@ import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
 import { canonicalName, nameForEquation } from '@webvensim/model';
 import { listFunctions, parseExpression, type FunctionInfo } from '@webvensim/engine';
-import { currentLanguage } from '@/i18n';
+import i18n, { currentLanguage } from '@/i18n';
+import { ghostText, type GhostSource } from '../ai/ghost';
 
 export interface EquationDiagnostic {
   start?: number;
@@ -30,6 +31,8 @@ export interface EquationEditorProps {
   autoFocus?: boolean;
   minLines?: number;
   className?: string;
+  /** predictions shown in grey after the cursor (the optional AI features) */
+  suggest?: GhostSource;
 }
 
 let functionCache: { lang: string; fns: FunctionInfo[]; names: Set<string> } | null = null;
@@ -148,6 +151,7 @@ export function EquationEditor({
   autoFocus,
   minLines = 2,
   className,
+  suggest,
 }: EquationEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -160,7 +164,11 @@ export function EquationEditor({
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
   const readOnlyComp = useRef(new Compartment());
+  const ghostComp = useRef(new Compartment());
+  const suggestRef = useRef(suggest);
+  suggestRef.current = suggest;
   const lastCommitted = useRef(value);
+  const ghost = () => (suggestRef.current ? ghostText({ source: () => suggestRef.current, title: i18n.t('ai.ghostTitle'), keyHint: i18n.t('ai.ghostHint') }) : []);
 
   useEffect(() => {
     const commit = (v: EditorView) => {
@@ -202,6 +210,7 @@ export function EquationEditor({
         EditorView.lineWrapping,
         cmPlaceholder(placeholder ?? ''),
         readOnlyComp.current.of([EditorState.readOnly.of(!!readOnly), EditorView.editable.of(!readOnly)]),
+        ghostComp.current.of(ghost()),
         keymap.of([
           { key: 'Mod-Enter', run: commit },
           { key: 'Mod-s', run: commit, preventDefault: true },
@@ -266,6 +275,18 @@ export function EquationEditor({
       effects: readOnlyComp.current.reconfigure([EditorState.readOnly.of(!!readOnly), EditorView.editable.of(!readOnly)]),
     });
   }, [readOnly]);
+
+  // predictions turned on or off
+  const hasSuggest = !!suggest;
+  const firstGhost = useRef(true);
+  useEffect(() => {
+    if (firstGhost.current) {
+      firstGhost.current = false;
+      return;
+    }
+    view.current?.dispatch({ effects: ghostComp.current.reconfigure(ghost()) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasSuggest]);
 
   return <div ref={host} className={className} />;
 }

@@ -326,6 +326,31 @@ Hocuspocus `token`. Viewers get a read-only connection. Awareness state:
 The server persists the document (debounced) into `projects.ydoc` and keeps
 `projects.updated_at` current.
 
+## Built-in AI features (optional, `apps/server/src/ai`, `apps/web/src/editor/ai`)
+
+With `AI_ROUTER_URL` and `AI_ROUTER_TOKEN` set, the server offers an AI assistant and equation
+predictions through an [AI-Router](https://github.com/sskrc/ai-router) (OpenAI-compatible
+`/v1/chat/completions`). Without them no route is registered, `/api/auth/config` says `ai: null` and
+the editor shows nothing of it (the embedded editor never has it: `EditorFeatures.ai`).
+
+- Only the server talks to the AI-Router (it refuses browser origins; the token is a secret). The
+  routes accept signed-in users of the editor only, not API tokens: `GET /api/ai/status`,
+  `POST /api/ai/chat` (one answer, streamed as newline-delimited JSON: `text`, `reasoning`, `wait`,
+  `tool_calls`, `done`, `error`) and `POST /api/ai/suggest` (one predicted expression).
+- The server writes the instructions and offers the tools of `@webvensim/edit/assistant`
+  (`get_variables`, `edit_model` — the editing operations of `ops.ts` —, `simulate`,
+  `analyze_loops`, `list_functions`; viewers do not get `edit_model`). **The browser runs the
+  tools** on the open model and sends their results with the next request: `edit_model` is
+  `applyOps` + `EditorActions.applyPatch`, i.e. one undo step of the user, like the notebooks'
+  `wv.edit()`. The model reaches the language model as compact text (`modelContextText`).
+- Predictions are CodeMirror "ghost text" (`ai/ghost.ts`) in the inspector's equation and initial
+  value fields: asked for after a pause with the cursor at the end, never part of the document
+  until Tab (or a tap) accepts them; the editor drops predictions that do not parse or use names
+  the model does not have.
+- Tests: `apps/server/test/ai.test.ts` with a stand-in AI-Router (`test/fakeAiRouter.ts`); the
+  end-to-end tests run the same stand-in for every test (`e2e/fakeAiRouter.ts`, scripted through
+  `POST /__script` in `e2e/assistant.spec.ts`).
+
 ## Authentication
 
 - Local accounts (email + password, argon2id). Can be disabled (`AUTH_LOCAL=false`).

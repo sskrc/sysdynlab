@@ -18,6 +18,7 @@ import { LookupEditor } from './LookupEditor';
 import { MiniChart } from './MiniChart';
 import { VariableKindIcon } from './VariableKindIcon';
 import { diagnosticText } from '../analysis/diagnosticText';
+import { useEquationSuggest } from '../ai/suggest';
 
 export function VariablePanel({ varId, elementId }: { varId: string; elementId?: string }) {
   const { t } = useTranslation();
@@ -31,6 +32,8 @@ export function VariablePanel({ varId, elementId }: { varId: string; elementId?:
   const peers = usePeers().filter((p) => p.editing === varId);
   const focusEq = useUI((s) => s.focusEquationOf === varId);
   const containerRef = useRef<HTMLDivElement>(null);
+  const suggestEquation = useEquationSuggest(varId, 'equation');
+  const suggestInitial = useEquationSuggest(varId, 'initial');
 
   useEffect(() => {
     if (focusEq) useUI.getState().set({ focusEquationOf: null });
@@ -96,6 +99,7 @@ export function VariablePanel({ varId, elementId }: { varId: string; elementId?:
               diagnostics={fieldDiags('initial')}
               readOnly={readOnly}
               autoFocus={focusEq}
+              suggest={suggestInitial}
               minLines={1}
               placeholder={t('inspector.initialPlaceholder')}
             />
@@ -113,6 +117,7 @@ export function VariablePanel({ varId, elementId }: { varId: string; elementId?:
             diagnostics={fieldDiags('equation')}
             readOnly={readOnly}
             autoFocus={focusEq}
+            suggest={v.lookup ? undefined : suggestEquation}
             placeholder={t('inspector.equationPlaceholder')}
           />
           <InputsList varId={varId} elementId={elementId} onInsert={(name) => insertIntoEditor(containerRef.current, nameForEquation(name))} readOnly={readOnly} />

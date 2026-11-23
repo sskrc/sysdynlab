@@ -16,8 +16,14 @@ export interface EditorFeatures {
   appearanceMenus: boolean;
   /** The first-time tour. Its last step is about sharing, and in a file manager it gets in the way of the file. */
   tour: boolean;
+  /**
+   * The AI assistant and the equation predictions (an AI-Router set up on the server, see
+   * `src/editor/ai`). Off in the embedded editor, which has no server.
+   */
+  ai: boolean;
+  aiSuggest: boolean;
 }
 
-export const APP_FEATURES: EditorFeatures = { server: true, notebooks: true, appearanceMenus: true, tour: true };
+export const APP_FEATURES: EditorFeatures = { server: true, notebooks: true, appearanceMenus: true, tour: true, ai: false, aiSuggest: false };
 
-export const EMBED_FEATURES: EditorFeatures = { server: false, notebooks: false, appearanceMenus: false, tour: false };
+export const EMBED_FEATURES: EditorFeatures = { server: false, notebooks: false, appearanceMenus: false, tour: false, ai: false, aiSuggest: false };

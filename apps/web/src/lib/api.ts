@@ -79,6 +79,8 @@ export interface AuthConfig {
   local: boolean;
   registration: boolean;
   oidc: { id: string; name: string }[];
+  /** the optional AI features through an AI-Router (null: not set up on this server) */
+  ai?: { suggest: boolean } | null;
 }
 
 export class ApiError extends Error {

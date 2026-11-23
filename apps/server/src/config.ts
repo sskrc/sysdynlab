@@ -43,7 +43,26 @@ const envSchema = z.object({
   WEB_DIST: z.string().optional(),
   TRUST_PROXY: boolish.default(false),
   LOG_LEVEL: z.string().default('info'),
+  /** Optional AI features through an AI-Router (https://github.com/sskrc/ai-router): its URL and an app token. */
+  AI_ROUTER_URL: z.string().optional(),
+  AI_ROUTER_TOKEN: z.string().optional(),
+  /** Model (row or bundle id of GET /v1/models) of the assistant; default: the first one that can call tools. */
+  AI_ROUTER_MODEL: z.string().optional(),
+  /** Model of the equation predictions (a small, fast one); default: AI_ROUTER_MODEL. */
+  AI_ROUTER_SUGGEST_MODEL: z.string().optional(),
+  /** Predict equations while the user types (default on when the AI-Router is configured). */
+  AI_SUGGEST: boolish.default(true),
 });
+
+/** The AI-Router the optional AI features use (absent: no AI features). */
+export interface AiRouterConfig {
+  /** base URL without a trailing slash, e.g. http://10.0.0.5:28090 */
+  url: string;
+  token: string;
+  model?: string;
+  suggestModel?: string;
+  suggest: boolean;
+}
 
 export interface Config {
   env: string;
@@ -65,6 +84,7 @@ export interface Config {
   webDist?: string;
   trustProxy: boolean;
   logLevel: string;
+  ai?: AiRouterConfig;
 }
 
 const DEV_SECRET = 'webvensim-dev-secret-change-me-0123456789abcdef';
@@ -127,6 +147,27 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     oidcProviders.push(res.data);
   }
 
+  let ai: AiRouterConfig | undefined;
+  const aiUrl = e.AI_ROUTER_URL?.trim();
+  const aiToken = e.AI_ROUTER_TOKEN?.trim();
+  if (aiUrl || aiToken) {
+    if (!aiUrl || !aiToken) throw new Error('AI_ROUTER_URL and AI_ROUTER_TOKEN must be set together (or neither, without AI features)');
+    let u: URL;
+    try {
+      u = new URL(aiUrl);
+    } catch {
+      throw new Error(`AI_ROUTER_URL is not a URL: ${aiUrl}`);
+    }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('AI_ROUTER_URL must be an http(s) URL');
+    ai = {
+      url: aiUrl.replace(/\/+$/, ''),
+      token: aiToken,
+      model: e.AI_ROUTER_MODEL?.trim() || undefined,
+      suggestModel: e.AI_ROUTER_SUGGEST_MODEL?.trim() || undefined,
+      suggest: e.AI_SUGGEST,
+    };
+  }
+
   const publicUrl = e.PUBLIC_URL.replace(/\/+$/, '');
   const publicOrigin = new URL(publicUrl).origin;
   const allowedOrigins = new Set<string>([publicOrigin]);
@@ -154,5 +195,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     webDist: e.WEB_DIST || undefined,
     trustProxy: e.TRUST_PROXY,
     logLevel: e.LOG_LEVEL,
+    ...(ai ? { ai } : {}),
   };
 }

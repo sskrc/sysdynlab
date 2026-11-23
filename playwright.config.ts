@@ -9,6 +9,12 @@ import { defineConfig } from '@playwright/test';
  */
 const API_PORT = 4100;
 const WEB_PORT = 5174;
+/**
+ * A stand-in AI-Router (e2e/fakeAiRouter.ts), so the optional AI features are on.
+ * `E2E_NO_AI=1 pnpm e2e` runs everything without them (as a server without an AI-Router).
+ */
+const AI_PORT = 4180;
+const AI = !process.env.E2E_NO_AI;
 
 export default defineConfig({
   testDir: './e2e',
@@ -23,6 +29,17 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: [
+    ...(AI
+      ? [
+          {
+            command: 'pnpm --filter @webvensim/server exec tsx ../../e2e/fakeAiRouter.ts',
+            url: `http://127.0.0.1:${AI_PORT}/healthz`,
+            reuseExistingServer: false,
+            timeout: 60_000,
+            env: { PORT: String(AI_PORT), AI_TOKEN: 'air_e2e' },
+          },
+        ]
+      : []),
     {
       command: 'pnpm --filter @webvensim/server exec tsx src/main.ts',
       url: `http://localhost:${API_PORT}/api/health`,
@@ -36,6 +53,7 @@ export default defineConfig({
         LOG_LEVEL: 'warn',
         // every test signs up its own users from 127.0.0.1
         AUTH_REGISTRATION_LIMIT: '1000',
+        ...(AI ? { AI_ROUTER_URL: `http://127.0.0.1:${AI_PORT}`, AI_ROUTER_TOKEN: 'air_e2e' } : {}),
       },
     },
     {

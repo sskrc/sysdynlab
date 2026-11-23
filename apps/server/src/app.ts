@@ -13,6 +13,7 @@ import { openDatabase, type Database } from './db';
 import { EventHub } from './events/hub';
 import { notifyMembers } from './events/notify';
 import { registerEventRoutes } from './events/routes';
+import { registerAiRoutes } from './ai/routes';
 import { registerIntegrationRoutes } from './integrations/routes';
 import { HttpError } from './lib/errors';
 import { registerMcpRoutes } from './mcp/routes';
@@ -131,6 +132,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   registerNotebookRoutes(app, ctx);
   registerMcpRoutes(app, ctx);
   registerIntegrationRoutes(app, ctx);
+  registerAiRoutes(app, ctx);
 
   const serveWeb = config.webDist ? await registerStatic(app, config.webDist) : false;
 

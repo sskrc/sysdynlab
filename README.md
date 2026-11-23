@@ -37,6 +37,7 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 - セルは共同編集（相手のカーソルも表示）、出力は共有。IPython 互換（`%time`、`?` ヘルプ、補完、色付きトレースバック）、中断・再起動、Markdown セル、`.ipynb` の読み込み・書き出し、図とノートブックの左右並べ表示
 
 **AI アシスタント・スクリプト連携**
+- **組み込みの AI アシスタント（任意）**：[AI-Router](https://github.com/sskrc/ai-router) を設定すると、エディタの「AI」タブで、開いているモデルについて質問したり「出生率を追加して」のように指示して直接編集させたりできます（変更は Ctrl+Z で元に戻せます）。式を入力中は AI が式の候補を灰色で表示し、Tab で採用できます（[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) の「AI 機能」）
 - お使いの AI（Claude Code、Claude Desktop、Cursor、VS Code など）を WebVensim の **MCP サーバー**（`/api/mcp`）に接続すると、AI がモデルを読み、ストック・フロー・変数を追加・変更し、シミュレーションやループ分析まで行えます。変更はエディタにリアルタイムで反映され、変更前の状態は履歴に自動保存されます
 - **編集 API**（`POST /api/projects/:id/edit`）：変数名で指定する「操作」のリストでモデルを編集（全件成功か全件失敗）。新しい要素は関連する変数の近くに自動配置され、式に必要な矢印も自動で描かれます。結果としてモデルの診断（エラー・警告）が返ります
 - **Agent Skill**（Claude Code などのエージェント向け）と、依存パッケージ不要の **Python クライアント**（ライブラリ兼コマンドラインツール）を設定画面からダウンロード可能
@@ -160,6 +161,9 @@ WebVensim is a browser-based system dynamics modeling tool for teams.
   dependency-free **Python client** (the settings page creates a token first and puts it into the commands, config
   files and downloads); notebooks edit the open model with `wv.add_stock()`, `wv.edit([...])`, …
   (undoable). Read-only API tokens.
+- **Built-in AI assistant (optional):** with an [AI-Router](https://github.com/sskrc/ai-router) configured, the editor's
+  "AI" tab answers questions about the open model and edits it on request (every change can be undone), and equations
+  are predicted while you type (grey text, Tab accepts). See *AI features* in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Collaboration:** real-time co-editing (Yjs) with live cursors and selections, shared SyntheSim slider values
   (with who is moving them; private values on request), a project list that updates live over Server-Sent Events
   (projects shared with you appear right away, with a notification), accounts, OIDC login
