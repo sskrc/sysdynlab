@@ -1,15 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowUp, Brain, ChevronRight, Info, MessageSquarePlus, RotateCcw, Sparkles, Square, Wrench } from 'lucide-react';
+import { AlertCircle, ArrowUp, Brain, ChevronDown, ChevronRight, Info, MessageSquarePlus, RotateCcw, Sparkles, Square, Wrench } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownContent,
+  DropdownLabel,
+  DropdownMenu,
+  DropdownRadioGroup,
+  DropdownRadioItem,
+  DropdownSeparator,
+  DropdownTrigger,
+} from '@/components/ui/dropdown';
 import { Switch, Spinner } from '@/components/ui/misc';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useCompact } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { renderMarkdown } from '../notebook/markdown';
 import { useEditor, useSessionState } from '../session/hooks';
-import { aiStatus } from './client';
+import { aiStatus, type AiModel, type AiStatus } from './client';
 import { clearConversation, sendMessage, stopAnswer, undoEdit, useConversation, type ChatItem, type Wait } from './chat';
 import { useAiPrefs } from './prefs';
 
@@ -57,14 +66,15 @@ export default function AiPanel() {
   }, [draft]);
 
   const unavailable = status.data && !status.data.available;
+  const chatModel = useEffectiveModel(status.data, 'chat');
   const examples = readOnly ? (['explain', 'loops'] as const) : (['explain', 'loops', 'fix', 'build'] as const);
 
   return (
     <div className="flex h-full flex-col" data-testid="ai-panel">
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5">
         <Sparkles className="size-4 text-primary" />
-        <div className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={status.data?.model?.id}>
-          {status.data?.model ? t('ai.model', { name: status.data.model.label }) : t('ai.title')}
+        <div className="min-w-0 flex-1">
+          {status.data?.available && chatModel ? <ModelPicker status={status.data} current={chatModel} /> : <span className="text-xs text-fg-muted">{t('ai.title')}</span>}
         </div>
         <SuggestToggle />
         <Tooltip content={t('ai.newChat')}>
@@ -82,7 +92,7 @@ export default function AiPanel() {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
       >
-        {status.data?.model?.external && (
+        {chatModel?.external && (
           <div className="flex gap-2 rounded-lg bg-warning-soft px-2.5 py-2 text-xs">
             <Info className="mt-0.5 size-3.5 shrink-0" />
             {t('ai.external')}
@@ -149,6 +159,87 @@ export default function AiPanel() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The model that answers: the one the user picked while the AI-Router still offers it,
+ * else the server's choice. A pick the AI-Router no longer offers is forgotten.
+ */
+function useEffectiveModel(status: AiStatus | undefined, use: 'chat' | 'suggest'): AiModel | undefined {
+  const picked = useAiPrefs((s) => (use === 'chat' ? s.chatModel : s.suggestModel));
+  const fallback = use === 'chat' ? status?.model : (status?.suggestModel ?? status?.model);
+  const found = picked ? status?.models?.find((m) => m.id === picked) : undefined;
+  const stale = !!picked && !!status?.available && !!status.models && !found;
+  useEffect(() => {
+    if (!stale) return;
+    const p = useAiPrefs.getState();
+    if (use === 'chat') p.setChatModel(null);
+    else p.setSuggestModel(null);
+  }, [stale, use]);
+  return found ?? fallback;
+}
+
+function modelText(t: (k: string) => string, m: AiModel) {
+  const notes = [m.state === 'down' && t('ai.modelDown'), m.external && t('ai.modelExternal')].filter(Boolean);
+  return notes.length ? `${m.label} (${notes.join(', ')})` : m.label;
+}
+
+/** The model of the assistant (and of the predictions), as the user picks it. */
+function ModelPicker({ status, current }: { status: AiStatus; current: AiModel }) {
+  const { t } = useTranslation();
+  const { features } = useEditor();
+  const readOnly = useSessionState((s) => s.readOnly);
+  const chatPick = useAiPrefs((s) => s.chatModel);
+  const suggestPick = useAiPrefs((s) => s.suggestModel);
+  const models = status.models ?? [];
+  const withSuggest = features.aiSuggest && !readOnly;
+  const items = (use: 'chat' | 'suggest') => {
+    const fallback = use === 'chat' ? status.model : (status.suggestModel ?? status.model);
+    return (
+      <DropdownRadioGroup
+        value={(use === 'chat' ? chatPick : suggestPick) ?? ''}
+        onValueChange={(v) => {
+          const p = useAiPrefs.getState();
+          if (use === 'chat') p.setChatModel(v || null);
+          else p.setSuggestModel(v || null);
+        }}
+      >
+        <DropdownRadioItem value="">{t('ai.autoModel', { name: fallback?.label ?? '' })}</DropdownRadioItem>
+        {models.map((m) => (
+          <DropdownRadioItem key={m.id} value={m.id} title={m.id}>
+            {modelText(t, m)}
+          </DropdownRadioItem>
+        ))}
+      </DropdownRadioGroup>
+    );
+  };
+  return (
+    <DropdownMenu>
+      <DropdownTrigger asChild>
+        <button
+          type="button"
+          className="flex max-w-full min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-xs text-fg-muted hover:bg-surface-2 hover:text-fg"
+          aria-label={t('ai.pickModel')}
+          title={current.id}
+          data-testid="ai-model-picker"
+        >
+          <span className="truncate">{t('ai.model', { name: current.label })}</span>
+          <ChevronDown className="size-3.5 shrink-0" />
+        </button>
+      </DropdownTrigger>
+      <DropdownContent align="start" className="max-w-[min(320px,calc(100vw-16px))]">
+        <DropdownLabel>{t('ai.chatModel')}</DropdownLabel>
+        {items('chat')}
+        {withSuggest && (
+          <>
+            <DropdownSeparator />
+            <DropdownLabel>{t('ai.suggestModel')}</DropdownLabel>
+            {items('suggest')}
+          </>
+        )}
+      </DropdownContent>
+    </DropdownMenu>
   );
 }
 

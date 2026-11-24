@@ -21,7 +21,7 @@ async function script(page: Page, replies: Reply[], completions: string[] = ['']
   expect(res.ok()).toBe(true);
 }
 
-async function sentRequests(page: Page): Promise<{ messages: { role: string; content: string | null }[]; tools?: { function: { name: string } }[] }[]> {
+async function sentRequests(page: Page): Promise<{ model?: string; messages: { role: string; content: string | null }[]; tools?: { function: { name: string } }[] }[]> {
   return (await page.request.get(`${FAKE}/__requests`)).json();
 }
 
@@ -102,6 +102,32 @@ test.describe('with an AI-Router', () => {
     await tool.getByRole('button', { name: 'Undo' }).click();
     await expect(tool).toContainText('Undone');
     await expect(page.locator('[data-name="immigration"]')).toHaveCount(0);
+  });
+
+  test('the user picks the model of the assistant, and the pick is remembered', async ({ page }) => {
+    await registerUser(page, 'Picker');
+    await createProject(page, 'Picked model');
+    await script(page, [{ text: ['Hi from small'] }]);
+
+    await page.getByTestId('ai-button').click();
+    const panel = page.getByTestId('ai-panel');
+    await expect(panel).toContainText('Model: Gemma 4');
+    await panel.getByTestId('ai-model-picker').click();
+    const menu = page.getByRole('menu');
+    // the server's choice, and every model of the AI-Router, for the assistant and the predictions
+    await expect(menu.getByRole('menuitemradio', { name: 'Automatic (Gemma 4)' })).toHaveCount(2);
+    await expect(menu.getByRole('menuitemradio', { name: 'Small' })).toHaveCount(2);
+    await menu.getByRole('menuitemradio', { name: 'Small' }).first().click();
+    await expect(panel).toContainText('Model: Small');
+
+    await panel.getByRole('textbox').fill('hello');
+    await panel.getByRole('textbox').press('Enter');
+    await expect(panel.getByTestId('ai-answer').last()).toContainText('Hi from small');
+    expect((await sentRequests(page)).at(-1)!.model).toBe('small');
+
+    await page.reload();
+    await page.getByTestId('ai-button').click();
+    await expect(page.getByTestId('ai-panel')).toContainText('Model: Small');
   });
 
   test('the assistant reports a busy AI, and a stop keeps what was written', async ({ page }) => {

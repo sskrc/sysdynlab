@@ -146,6 +146,11 @@ export class AiRouter {
     return this.config.suggestModel ? this.pick(this.config.suggestModel, false) : this.chatModel();
   }
 
+  /** A model the user picked in the editor: any model the AI-Router offers this token. */
+  modelById(id: string): Promise<RouterModel> {
+    return this.pick(id, false);
+  }
+
   /** Starts a streamed chat completion; the response body is the AI-Router's event stream. */
   chatStream(body: Record<string, unknown>, opts: { endUser: string; signal: AbortSignal }): Promise<Response> {
     return this.request('/v1/chat/completions', {

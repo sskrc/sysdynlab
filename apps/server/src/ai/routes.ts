@@ -9,7 +9,7 @@ import { RateLimiter } from '../lib/rateLimit';
 import { parseBody } from '../lib/validation';
 import { ROLE_RANK, requireRole } from '../projects/access';
 import { capModelText, chatSystemPrompt, cleanSuggestion, suggestMessages } from './prompts';
-import { AiRouter, chatEvents, type ChatEvent, type ChatMessage } from './router';
+import { AiRouter, chatEvents, type ChatEvent, type ChatMessage, type RouterModel } from './router';
 
 /** Requests of one user to the assistant per hour (one user message can take several: one per tool round). */
 const CHAT_PER_HOUR = 400;
@@ -20,6 +20,13 @@ const SUGGEST_TIMEOUT_MS = 20_000;
 
 const uuid = z.string().uuid();
 const language = z.enum(['en', 'ja']).optional();
+/** The model the user picked in the editor (an id of the AI-Router's /v1/models); default: the server's choice. */
+const aiModel = z.string().min(1).max(200).optional();
+
+/** What the editor shows of a model of the AI-Router. */
+function describeModel(m: RouterModel) {
+  return { id: m.id, label: m.display_name || m.id, state: m.state ?? 'unknown', external: !!m.external };
+}
 
 const toolCall = z.strictObject({
   id: z.string().min(1).max(200),
@@ -35,6 +42,7 @@ const message = z.discriminatedUnion('role', [
 
 const chatBody = z.strictObject({
   projectId: uuid,
+  aiModel,
   messages: z.array(message).min(1).max(200),
   context: z.strictObject({
     model: z.string().max(100_000),
@@ -47,6 +55,7 @@ const chatBody = z.strictObject({
 
 const suggestBody = z.strictObject({
   projectId: uuid,
+  aiModel,
   field: z.enum(['equation', 'initial']),
   variable: z.strictObject({
     name: z.string().min(1).max(200),
@@ -98,14 +107,21 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext) {
   const chatLimiter = new RateLimiter(CHAT_PER_HOUR, 60 * 60 * 1000);
   const suggestLimiter = new RateLimiter(SUGGEST_PER_HOUR, 60 * 60 * 1000);
 
-  /** Whether the AI can be used now, and with which model. */
+  /**
+   * Whether the AI can be used now, the model the server picks by default (`model`, and
+   * `suggestModel` for predictions) and every model the user may pick instead (`models`).
+   */
   app.get('/api/ai/status', async (req) => {
     requireSessionUser(req);
     try {
       const m = await router.chatModel();
+      const s = cfg.suggest ? await router.suggestModel().catch(() => m) : m;
+      const models = await router.models();
       return {
         available: true,
-        model: { id: m.id, label: m.display_name || m.id, state: m.state ?? 'unknown', external: !!m.external },
+        model: describeModel(m),
+        suggestModel: describeModel(s),
+        models: models.filter((x) => x.state !== 'unavailable').map(describeModel),
         suggest: cfg.suggest,
       };
     } catch (e) {
@@ -124,7 +140,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext) {
     const role = await requireRole(ctx.db, body.projectId, user.id, 'viewer');
     if (!chatLimiter.hit(user.id)) throw new HttpError(429, 'rate_limited', 'Too many requests to the AI, try again later');
     const canEdit = ROLE_RANK[role] >= ROLE_RANK.editor;
-    const model = await router.chatModel();
+    const model = body.aiModel ? await router.modelById(body.aiModel) : await router.chatModel();
 
     const window = model.context_length && model.context_length > 0 ? model.context_length : 32_768;
     // the overview of the model takes at most about a third of the model's window
@@ -187,7 +203,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext) {
     const body = parseBody(suggestBody, req.body);
     await requireRole(ctx.db, body.projectId, user.id, 'editor');
     if (!suggestLimiter.hit(user.id)) throw new HttpError(429, 'rate_limited', 'Too many predictions, try again later');
-    const model = await router.suggestModel();
+    const model = body.aiModel ? await router.modelById(body.aiModel) : await router.suggestModel();
     const abort = new AbortController();
     let gone = false;
     reply.raw.on('close', () => {

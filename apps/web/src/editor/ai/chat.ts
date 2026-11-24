@@ -7,6 +7,7 @@ import type { EditorContextValue } from '../session/hooks';
 import { useUI } from '../state/uiStore';
 import { streamChat, type ApiMessage, type ChatContext, type ToolCall } from './client';
 import { runTool, type EditRecord } from './tools';
+import { pickedModel } from './prefs';
 
 /**
  * The conversation with the assistant and its loop: ask the server for an answer, run the
@@ -121,7 +122,7 @@ export async function sendMessage(ctx: EditorContextValue, text: string): Promis
       let finish: string | null = null;
       let failed: ChatItem | null = null;
       try {
-        for await (const ev of streamChat({ projectId, messages: get(projectId).messages, context: chatContext(ctx) }, abort.signal)) {
+        for await (const ev of streamChat({ projectId, ...pickedModel('chat'), messages: get(projectId).messages, context: chatContext(ctx) }, abort.signal)) {
           if (ev.type === 'text') {
             answer += ev.delta;
             const now = answer;

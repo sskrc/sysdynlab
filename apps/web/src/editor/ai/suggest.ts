@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useEditor, useSessionState } from '../session/hooks';
 import { fetchSuggestion } from './client';
 import type { GhostSource } from './ghost';
-import { useAiPrefs } from './prefs';
+import { pickedModel, useAiPrefs } from './prefs';
 
 /** Names of the variables with an arrow into `varId`. */
 export function inputNames(m: Model, varId: string): string[] {
@@ -69,6 +69,7 @@ export function useEquationSuggest(varId: string, field: 'equation' | 'initial')
       const predicted = await fetchSuggestion(
         {
           projectId: ctx.project.id,
+          ...pickedModel('suggest'),
           field,
           variable: {
             name: v.name,

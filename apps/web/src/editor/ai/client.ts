@@ -32,10 +32,22 @@ export interface ChatContext {
   language?: 'en' | 'ja';
 }
 
+export interface AiModel {
+  id: string;
+  label: string;
+  state: string;
+  external: boolean;
+}
+
 export interface AiStatus {
   available: boolean;
   code?: string;
-  model?: { id: string; label: string; state: string; external: boolean };
+  /** the server's choice for the assistant */
+  model?: AiModel;
+  /** the server's choice for the equation predictions */
+  suggestModel?: AiModel;
+  /** every model the user may pick */
+  models?: AiModel[];
   suggest: boolean;
 }
 
@@ -70,7 +82,7 @@ export async function aiStatus(): Promise<AiStatus> {
 
 /** One answer of the assistant, as it is written. */
 export async function* streamChat(
-  body: { projectId: string; messages: ApiMessage[]; context: ChatContext },
+  body: { projectId: string; aiModel?: string; messages: ApiMessage[]; context: ChatContext },
   signal: AbortSignal,
 ): AsyncGenerator<ChatEvent> {
   const res = await post('/ai/chat', body, signal);
@@ -93,6 +105,7 @@ export async function* streamChat(
 
 export interface SuggestRequest {
   projectId: string;
+  aiModel?: string;
   field: 'equation' | 'initial';
   variable: { name: string; kind: 'stock' | 'flow' | 'aux'; units?: string; doc?: string; inputs: string[]; subscripts?: string[] };
   text: string;

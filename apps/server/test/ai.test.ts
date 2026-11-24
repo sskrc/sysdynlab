@@ -69,7 +69,15 @@ describe('configuration', () => {
     expect((await server.app.inject({ method: 'GET', url: '/api/auth/config' })).json().ai).toEqual({ suggest: true });
     const status = (await as(server.app, alice).get('/api/ai/status')).json();
     // the first model that can call tools
-    expect(status).toEqual({ available: true, model: { id: 'gemma', label: 'Gemma 4', state: 'up', external: false }, suggest: true });
+    const gemma = { id: 'gemma', label: 'Gemma 4', state: 'up', external: false };
+    expect(status).toEqual({
+      available: true,
+      model: gemma,
+      suggestModel: gemma,
+      // every model the user may pick instead
+      models: [{ id: 'small', label: 'Small', state: 'up', external: false }, gemma],
+      suggest: true,
+    });
     expect((await as(server.app, null).get('/api/ai/status')).statusCode).toBe(401);
   });
 });
@@ -106,6 +114,15 @@ describe('assistant', () => {
     expect(messages.slice(1)).toEqual([{ role: 'user', content: 'こんにちは' }]);
     const tools = (req.body.tools as { function: { name: string } }[]).map((t) => t.function.name);
     expect(tools).toEqual(['get_variables', 'edit_model', 'simulate', 'analyze_loops', 'list_functions']);
+  });
+
+  it('answers with the model the user picked, and refuses one the AI-Router does not offer', async () => {
+    const res = await chat(alice, { projectId, aiModel: 'small', messages: [{ role: 'user', content: 'hi' }], context });
+    expect(res.statusCode).toBe(200);
+    expect(router.requests.find((r) => r.path === '/v1/chat/completions')!.body.model).toBe('small');
+    const bad = await chat(alice, { projectId, aiModel: 'nope', messages: [{ role: 'user', content: 'hi' }], context });
+    expect(bad.statusCode).toBe(503);
+    expect(bad.json().error.code).toBe('ai_model_unavailable');
   });
 
   it('hands tool calls to the browser, and takes their results back', async () => {
@@ -213,6 +230,20 @@ describe('equation predictions', () => {
     expect(req.body.stream).toBe(false);
     expect(req.body.reasoning_effort).toBe('none');
     expect(JSON.stringify(req.body.messages)).toContain('Arrows into it come from: \\"Population\\", \\"birth rate\\"');
+  });
+
+  it('predicts with the model the user picked', async () => {
+    router.completions = ['0.03'];
+    const res = await as(server.app, alice).post('/api/ai/suggest', {
+      projectId,
+      aiModel: 'small',
+      field: 'equation',
+      variable: { name: 'birth rate', kind: 'aux', inputs: [] },
+      text: '',
+      model: context.model,
+    });
+    expect(res.json()).toEqual({ suggestion: '0.03' });
+    expect(router.requests.at(-1)!.body.model).toBe('small');
   });
 
   it('is for editors only', async () => {
