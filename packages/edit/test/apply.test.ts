@@ -282,4 +282,11 @@ describe('applyOps', () => {
     expect(schema.oneOf.map((s) => s.properties.op.const)).toContain('addVariable');
     expect(JSON.stringify(schema)).toContain('additionalProperties');
   });
+
+  it('writes tuples without "items": false, which some model servers refuse (a lookup point is a plain [x, y] array)', () => {
+    const text = JSON.stringify(editOpJsonSchema());
+    expect(text).not.toContain('"items":false');
+    expect(text).not.toContain('prefixItems');
+    expect(text).toContain('{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}');
+  });
 });

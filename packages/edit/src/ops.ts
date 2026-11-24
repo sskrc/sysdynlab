@@ -249,9 +249,35 @@ export const editOptionsSchema = z.strictObject({
 
 export type EditOptions = z.output<typeof editOptionsSchema>;
 
+/**
+ * Writes tuples the way every model server understands. Zod gives a tuple as
+ * `prefixItems` plus `"items": false`, and some servers fail on the whole request when a
+ * tool has a boolean schema (llama.cpp's grammar of the tool calls: the AI-Router
+ * answers "upstream_error"). A tuple whose members are alike becomes a plain array of
+ * that length; any other only loses `"items": false` (the ops are validated anyway).
+ */
+function plainTuples(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(plainTuples);
+  if (!node || typeof node !== 'object') return node;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node)) out[k] = plainTuples(v);
+  const prefix = out.prefixItems;
+  if (Array.isArray(prefix)) {
+    if (out.items === false) delete out.items;
+    const first = JSON.stringify(prefix[0]);
+    if (prefix.length && prefix.every((p) => JSON.stringify(p) === first)) {
+      delete out.prefixItems;
+      out.items = prefix[0];
+      out.minItems ??= prefix.length;
+      out.maxItems ??= prefix.length;
+    }
+  }
+  return out;
+}
+
 /** JSON Schema of one operation (for MCP tool definitions and the docs). */
 export function editOpJsonSchema(): Record<string, unknown> {
-  const schema = z.toJSONSchema(editOpSchema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
+  const schema = plainTuples(z.toJSONSchema(editOpSchema, { io: 'input', unrepresentable: 'any' })) as Record<string, unknown>;
   delete schema.$schema;
   return schema;
 }
