@@ -192,7 +192,7 @@ export function buildProgram(c: Compiler, ordering: { initOrder: number[]; stepO
         if (nState) fns.capture(v, pend, t, C);
         if (m === 'euler') {
           fns.rates(v, k1, t, C);
-          axpy(v, stockIdx, v, stockIdx, dt, k1);
+          axpy(v, stockIdx, dt, k1);
         } else if (m === 'rk2') {
           gather(v, stockIdx, y0);
           fns.rates(v, k1, t, C);
@@ -274,7 +274,7 @@ function findNonFinite(buf: Float64Array, base: number, n: number, outputs: Outp
 }
 
 /** v[idx] += h * k */
-function axpy(v: Float64Array, idx: Int32Array, _v: Float64Array, _i: Int32Array, h: number, k: Float64Array): void {
+function axpy(v: Float64Array, idx: Int32Array, h: number, k: Float64Array): void {
   for (let i = 0; i < idx.length; i++) v[idx[i]] += h * k[i];
 }
 

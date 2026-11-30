@@ -1,4 +1,4 @@
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config';
 import type { Db } from '../db';
@@ -93,8 +93,7 @@ export async function destroySession(db: Db, config: Config, req: FastifyRequest
 
 /** Deletes all sessions of a user except (optionally) one. */
 export async function destroyOtherSessions(db: Db, userId: string, keepId: string | null) {
-  const rows = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId));
-  for (const r of rows) if (r.id !== keepId) await db.delete(sessions).where(eq(sessions.id, r.id));
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), keepId === null ? undefined : ne(sessions.id, keepId)));
 }
 
 /** onRequest hook body: resolves the current user from the session cookie. */

@@ -32,9 +32,13 @@ registerFunction({
 - `usesTime: true` appends `time` and `timeStep` to the arguments.
 - Functions are pure (stateless). Stateful behavior is best modeled with stocks.
 - Note that `.mdl` files containing custom functions cannot be opened by Vensim.
+- Registering a name again replaces the function. `unregisterFunction(name)` removes it
+  (e.g. when a plugin is switched off, or in tests): models that use it no longer compile.
 
 > 日本語: 関数は `apps/web/src/plugins/engineExtensions.ts` で `registerFunction` を呼んで追加します。
 > このファイルは画面側とシミュレーション用 Worker の両方で読み込まれます。
+> 同じ名前で登録し直すと置き換わり、`unregisterFunction(name)` で取り除けます（以後その関数を使うモデルは
+> コンパイルできません）。
 
 ## 2. Importers, exporters and result panels (web)
 

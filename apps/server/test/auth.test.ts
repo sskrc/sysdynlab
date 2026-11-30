@@ -133,6 +133,18 @@ describe('auth', () => {
     expect(login.statusCode).toBe(200);
   });
 
+  it('signs out the other sessions (only) when the password changes', async () => {
+    const u = await registerUser(server.app, 'Dave');
+    const login = await server.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: u.email, password: 'correct horse battery' } });
+    const other = { ...u, cookie: sessionCookie(login) };
+    const bystander = await registerUser(server.app, 'Erin');
+    const ok = await as(server.app, u).post('/api/users/me/password', { currentPassword: 'correct horse battery', newPassword: 'new password 2' });
+    expect(ok.statusCode).toBe(200);
+    expect((await as(server.app, u).get('/api/auth/me')).statusCode).toBe(200);
+    expect((await as(server.app, other).get('/api/auth/me')).statusCode).toBe(401);
+    expect((await as(server.app, bystander).get('/api/auth/me')).statusCode).toBe(200);
+  });
+
   it('rejects cross-origin state-changing requests', async () => {
     const res = await server.app.inject({
       method: 'POST',

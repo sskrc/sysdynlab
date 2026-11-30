@@ -112,21 +112,24 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) {
-    let code = `http_${res.status}`;
-    let message = res.statusText;
-    try {
-      const data = await res.json();
-      if (data?.error) {
-        code = data.error.code ?? code;
-        message = data.error.message ?? message;
-      }
-    } catch {
-      /* not json */
-    }
-    throw new ApiError(res.status, code, message);
-  }
+  if (!res.ok) throw await apiError(res);
   return res;
+}
+
+/** The ApiError of a failed response (the server's `{ error: { code, message } }` when it sent one). */
+export async function apiError(res: Response): Promise<ApiError> {
+  let code = `http_${res.status}`;
+  let message = res.statusText;
+  try {
+    const data = (await res.json()) as { error?: { code?: string; message?: string } } | null;
+    if (data?.error) {
+      code = data.error.code ?? code;
+      message = data.error.message ?? message;
+    }
+  } catch {
+    /* not json */
+  }
+  return new ApiError(res.status, code, message);
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compile, registerFunction } from '../src';
+import { compile, registerFunction, unregisterFunction } from '../src';
 import { errorsOf, model, program, run } from './helpers';
 
 const growth = (method: 'euler' | 'rk2' | 'rk4', dt: number) =>
@@ -249,6 +249,16 @@ describe('builtins', () => {
     registerFunction({ name: 'TIMES TIME', impl: (x, t) => x * t, usesTime: true, minArgs: 1, maxArgs: 1 });
     const r = run(model([{ name: 'x', equation: 'TRIPLE(2) + TIMES TIME(1)' }], { finalTime: 2 }));
     expect(Array.from(r.series.x)).toEqual([6, 7, 8]);
+  });
+  it('unregistered plugin functions', () => {
+    registerFunction({ name: 'QUADRUPLE', impl: (x) => 4 * x, minArgs: 1, maxArgs: 1 });
+    const m = model([{ name: 'x', equation: 'QUADRUPLE(2)' }], { finalTime: 1 });
+    const before = compile(m);
+    expect(Array.from(before.program!.run().series.x)).toEqual([8, 8]);
+    unregisterFunction('quadruple');
+    const after = compile(m);
+    expect(after.program).toBeFalsy();
+    expect(after.diagnostics.map((d) => d.code)).toContain('eq.unknownFunction');
   });
 });
 

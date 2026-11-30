@@ -1,4 +1,4 @@
-import { ApiError, sessionProof } from '@/lib/api';
+import { api, apiError, sessionProof } from '@/lib/api';
 
 /**
  * Calls of the optional AI features (`/api/ai/*`). The server passes them on to its
@@ -59,25 +59,12 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok) {
-    let code = `http_${res.status}`;
-    let message = res.statusText;
-    try {
-      const data = (await res.json()) as { error?: { code?: string; message?: string } };
-      code = data.error?.code ?? code;
-      message = data.error?.message ?? message;
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(res.status, code, message);
-  }
+  if (!res.ok) throw await apiError(res);
   return res;
 }
 
-export async function aiStatus(): Promise<AiStatus> {
-  const res = await fetch('/api/ai/status', { credentials: 'same-origin', headers: { 'X-WV-CSRF': sessionProof() } });
-  if (!res.ok) throw new ApiError(res.status, `http_${res.status}`, res.statusText);
-  return res.json() as Promise<AiStatus>;
+export function aiStatus(): Promise<AiStatus> {
+  return api.get<AiStatus>('/ai/status');
 }
 
 /** One answer of the assistant, as it is written. */
