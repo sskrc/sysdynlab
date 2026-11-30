@@ -86,8 +86,8 @@ describe('auth', () => {
     const wrong = await app.inject({ method: 'GET', url: '/api/projects', cookies, headers: { 'x-wv-csrf': `${proof}x` } });
     expect(wrong.statusCode).toBe(401);
     expect((await as(app, u).get('/api/projects')).statusCode).toBe(200);
-    // the event stream takes it as a query parameter (EventSource cannot send headers)
-    const events = await app.inject({ method: 'GET', url: '/api/events?csrf=nope', cookies });
+    // also the event stream needs it in the header: never in the URL (logs keep URLs)
+    const events = await app.inject({ method: 'GET', url: `/api/events?csrf=${encodeURIComponent(proof)}`, cookies });
     expect(events.statusCode).toBe(401);
   });
 

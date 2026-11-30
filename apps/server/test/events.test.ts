@@ -27,9 +27,8 @@ afterAll(async () => {
 /** Opens the user's event stream and collects the parsed events. */
 async function openEvents(user: TestUser) {
   const ac = new AbortController();
-  // like EventSource: the proof comes as a query parameter
-  const csrf = proofHeaders(user.cookie)['x-wv-csrf'];
-  const res = await fetch(`${base}/api/events?csrf=${encodeURIComponent(csrf)}`, { headers: { cookie: `wv_session=${user.cookie}` }, signal: ac.signal });
+  // like the page: the proof in the header
+  const res = await fetch(`${base}/api/events`, { headers: { cookie: `wv_session=${user.cookie}`, ...proofHeaders(user.cookie) }, signal: ac.signal });
   const events: UserEvent[] = [];
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();

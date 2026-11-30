@@ -295,8 +295,9 @@ timeout → `{ status: 'timeout' }` (the cells keep running; outputs land in the
 ### User events (Server-Sent Events)
 
 `GET /api/events` keeps a `text/event-stream` open for the signed-in user
-(one per tab; heartbeat comments every 25 s; the browser reconnects by itself
-and the client then refetches the project list; tabs hidden for 30 s close
+(one per tab; heartbeat comments every 25 s). The page reads it with fetch
+(`apps/web/src/lib/sse.ts`) to send the session proof in its header, reconnects
+after 3 s when it drops (30 s when refused) and then refetches the project list; tabs hidden for 30 s close
 their stream to free the browser's HTTP/1.1 connections and catch up when shown
 again). Event names equal `type`:
 
@@ -364,8 +365,9 @@ the editor shows nothing of it (the embedded editor never has it: `EditorFeature
   user with the same verified email is linked.
 - Session proof: besides the httpOnly `wv_session` cookie the server sets a
   readable `wv_csrf` cookie (an HMAC of the session token). Requests authenticated
-  by the session cookie must echo it in the `X-WV-CSRF` header (`?csrf=` for the
-  EventSource of `/api/events`); otherwise they are treated as anonymous. Only the
+  by the session cookie must echo it in the `X-WV-CSRF` header (never in the URL: the
+  page reads the event stream `/api/events` with fetch, not EventSource); otherwise
+  they are treated as anonymous. Only the
   page can read the cookie — not Python running in a notebook's Web Worker. API
   tokens (`Authorization: Bearer`) are unaffected.
 - Every response carries `Cross-Origin-Opener-Policy: same-origin` and

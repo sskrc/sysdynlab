@@ -58,15 +58,10 @@ function proofNotNeeded(req: FastifyRequest): 'oidc' | 'bootstrap' | null {
   return null;
 }
 
+/** Only ever in the header, also for the event stream (the page reads it with fetch): URLs end up in logs. */
 function sentProof(req: FastifyRequest): string | undefined {
   const header = req.headers[PROOF_HEADER];
-  if (typeof header === 'string') return header;
-  // EventSource cannot send headers
-  if (req.method === 'GET' && req.url.split('?')[0] === '/api/events') {
-    const q = (req.query as Record<string, unknown> | undefined)?.csrf;
-    if (typeof q === 'string') return q;
-  }
-  return undefined;
+  return typeof header === 'string' ? header : undefined;
 }
 
 export async function createSession(db: Db, config: Config, req: FastifyRequest, reply: FastifyReply, userId: string) {

@@ -70,6 +70,16 @@ window. A frame narrower than 768px (or lower than 500px on a touch screen) gets
 layout — the diagram on the whole frame, the tools along the bottom, the panels as sheets
 (`apps/web/src/lib/media.ts`).
 
+### Who may embed it
+
+The editor trusts the window that frames it: the first `wv:load` fixes the origin it talks to, and
+it has no list of allowed origins of its own. That is safe because it holds nothing but what that
+page gave it — no account, cookie or server, and `connect-src 'none'` — so a page can only get
+back the file it loaded itself. Which pages may frame it is decided by the `frame-ancestors` of the
+policy above: `'self'` lets only pages of the same origin do it. To embed it from other hosts, list
+them there (`frame-ancestors 'self' https://files.example.com`); never serve it without that
+directive, or any site could frame your copy (still only with its own files).
+
 ## Protocol `wv-embed/1`
 
 `postMessage` between the page and the frame (`apps/web/src/embed/protocol.ts` has the types).
@@ -156,3 +166,6 @@ phone layout. `apps/web/test/embeddedFile.test.ts` and
 > （`assets/sim-worker-*.js`）だけに `'unsafe-eval'` が要り、通信は一切しません（`connect-src 'none'`）。
 > iframe は箱の大きさのまま渡し、外から縮めないでください。幅 768px 未満（タッチ画面では高さ 500px 未満も）では
 > エディタが自分でスマートフォン向けの配置になります。
+> エディタは自分を frame したページ（最初の `wv:load` のオリジン）を信頼し、許可オリジンの一覧は持ちません。
+> アカウントもサーバーも通信も持たず、ページは自分が渡したファイルしか受け取れないためです。どのページが frame
+> できるかは CSP の `frame-ancestors` で決めます（`'self'` なら同じオリジンだけ。別のホストから使うならそこに列挙）。

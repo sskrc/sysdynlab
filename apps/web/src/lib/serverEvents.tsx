@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useMe } from '@/auth/auth';
 import { sessionProof } from '@/lib/api';
+import { sseMessages } from '@/lib/sse';
 
 type Actor = { id: string; name: string } | null;
 
@@ -14,9 +15,19 @@ export type ServerEvent =
   | { type: 'project-updated'; projectId: string; reason: 'meta' | 'members' | 'content' }
   | { type: 'project-removed'; projectId: string; projectName: string; by: Actor; deleted: boolean };
 
-const TYPES: ServerEvent['type'][] = ['project-added', 'project-updated', 'project-removed'];
+const TYPES = new Set<string>(['project-added', 'project-updated', 'project-removed'] satisfies ServerEvent['type'][]);
 /** A tab in the background closes its stream after this long. */
 const HIDDEN_CLOSE_MS = 30_000;
+/** Wait before connecting again after the stream ended or broke (like EventSource's `retry`)… */
+const RECONNECT_MS = 3_000;
+/** …or after the server refused it (signed out, too many streams, proxy error). */
+const REFUSED_RETRY_MS = 30_000;
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
+  });
 
 /**
  * Keeps the project list (and open project pages) current while the user is
@@ -35,7 +46,7 @@ export function ServerEvents() {
   latest.current = { t, navigate };
 
   useEffect(() => {
-    if (!userId || typeof EventSource === 'undefined') return;
+    if (!userId || typeof ReadableStream === 'undefined') return;
     const refreshList = () => void qc.invalidateQueries({ queryKey: ['projects'] });
     /** After a gap in the stream: everything an event could have changed. */
     const catchUp = () => {
@@ -68,33 +79,54 @@ export function ServerEvents() {
           break;
       }
     };
-    let source: EventSource | null = null;
+    let source: AbortController | null = null;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    /**
+     * Reads the stream until closed, connecting again whenever it drops. Not EventSource: it
+     * cannot send headers, and the session proof does not belong in a URL (logs keep those).
+     */
     const open = () => {
-      // EventSource cannot send headers: the session proof goes into the URL
-      const es = new EventSource(`/api/events?csrf=${encodeURIComponent(sessionProof())}`);
-      let lost = false;
-      for (const type of TYPES) {
-        es.addEventListener(type, (m) => {
+      const ctrl = new AbortController();
+      const { signal } = ctrl;
+      source = ctrl;
+      void (async () => {
+        let lost = false;
+        while (!signal.aborted) {
+          let wait = REFUSED_RETRY_MS;
           try {
-            handle(JSON.parse((m as MessageEvent<string>).data) as ServerEvent);
+            const res = await fetch('/api/events', {
+              credentials: 'same-origin',
+              headers: { 'X-WV-CSRF': sessionProof(), accept: 'text/event-stream' },
+              cache: 'no-store',
+              signal,
+            });
+            if (res.ok && res.body) {
+              // catch up on what happened while the stream was gone
+              if (lost) catchUp();
+              lost = false;
+              wait = RECONNECT_MS;
+              for await (const m of sseMessages(res.body)) {
+                if (!TYPES.has(m.event)) continue;
+                try {
+                  handle(JSON.parse(m.data) as ServerEvent);
+                } catch {
+                  /* ignore malformed events */
+                }
+              }
+            } else {
+              void res.body?.cancel();
+            }
           } catch {
-            /* ignore malformed events */
+            // the connection broke (or was closed): try again soon, like EventSource
+            wait = RECONNECT_MS;
           }
-        });
-      }
-      // the browser reconnects by itself; catch up on what happened in between
-      es.onerror = () => {
-        lost = true;
-      };
-      es.onopen = () => {
-        if (lost) catchUp();
-        lost = false;
-      };
-      source = es;
+          lost = true;
+          await sleep(wait, signal);
+        }
+      })();
     };
     const close = () => {
-      source?.close();
+      source?.abort();
       source = null;
     };
     // Each stream holds one of the browser's few HTTP/1.1 connections to the server,
