@@ -944,6 +944,7 @@ export const ja: Translation = {
       ai_model_unavailable: 'AI のモデルを使えません。',
       ai_misconfigured: 'このサーバーの AI の設定に問題があります（管理者に連絡してください）。',
       ai_timeout: 'AI が時間内に答えませんでした。',
+      ai_quota: 'このサーバーでは直近 1 時間の AI の利用が上限に達しました。しばらくしてからお試しください。',
       rate_limited: 'AI への要求が多すぎます。しばらくしてからお試しください。',
       ai_error: 'AI が答えられませんでした。',
     },

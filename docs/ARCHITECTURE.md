@@ -337,6 +337,8 @@ the editor shows nothing of it (the embedded editor never has it: `EditorFeature
   routes accept signed-in users of the editor only, not API tokens: `GET /api/ai/status`,
   `POST /api/ai/chat` (one answer, streamed as newline-delimited JSON: `text`, `reasoning`, `wait`,
   `tool_calls`, `done`, `error`) and `POST /api/ai/suggest` (one predicted expression).
+  Limits: per user and hour, and `AI_REQUESTS_PER_HOUR` for all users together (accounts are free
+  where registration is open), counted only for requests the server would answer.
 - The server writes the instructions and offers the tools of `@webvensim/edit/assistant`
   (`get_variables`, `edit_model` — the editing operations of `ops.ts` —, `simulate`,
   `analyze_loops`, `list_functions`; viewers do not get `edit_model`). **The browser runs the

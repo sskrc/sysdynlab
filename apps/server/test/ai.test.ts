@@ -3,6 +3,7 @@ import type { WebVensimApp } from '../src/app';
 import { capModelText, cleanSuggestion } from '../src/ai/prompts';
 import { fitConversation } from '../src/ai/routes';
 import { chatEvents, type ChatMessage } from '../src/ai/router';
+import { loadConfig } from '../src/config';
 import { as, createTestApp, proofHeaders, registerUser, testConfig, type TestUser } from './helpers';
 import { startFakeRouter, type FakeRouter } from './fakeAiRouter';
 
@@ -50,7 +51,44 @@ describe('configuration', () => {
     expect(() => testConfig({ AI_ROUTER_TOKEN: 'air_x' })).toThrow(/AI_ROUTER_URL and AI_ROUTER_TOKEN/);
     expect(() => testConfig({ AI_ROUTER_URL: 'ftp://x', AI_ROUTER_TOKEN: 'air_x' })).toThrow(/http/);
     expect(testConfig().ai).toBeUndefined();
-    expect(testConfig({ AI_ROUTER_URL: 'http://x:1/', AI_ROUTER_TOKEN: 'air_x', AI_SUGGEST: 'off' }).ai).toEqual({ url: 'http://x:1', token: 'air_x', suggest: false });
+    expect(testConfig({ AI_ROUTER_URL: 'http://x:1/', AI_ROUTER_TOKEN: 'air_x', AI_SUGGEST: 'off' }).ai).toEqual({
+      url: 'http://x:1',
+      token: 'air_x',
+      suggest: false,
+      requestsPerHour: 3000,
+    });
+  });
+
+  it('warns when anyone can sign up and use the AI', () => {
+    const load = (extra: Record<string, string>) => {
+      const warnings: string[] = [];
+      loadConfig({ NODE_ENV: 'test', SESSION_SECRET: 'test-secret-test-secret-test-secret-0123', ...extra }, (m) => warnings.push(m));
+      return warnings.filter((w) => w.includes('AUTH_REGISTRATION'));
+    };
+    const ai = { AI_ROUTER_URL: 'http://x:1', AI_ROUTER_TOKEN: 'air_x' };
+    expect(load(ai)).toHaveLength(1);
+    expect(load({ ...ai, AUTH_REGISTRATION: 'false' })).toHaveLength(0);
+    expect(load({})).toHaveLength(0);
+  });
+
+  it('caps the requests of all users together', async () => {
+    const capped = await createTestApp({ AI_ROUTER_URL: router.url, AI_ROUTER_TOKEN: router.token, AI_REQUESTS_PER_HOUR: '2' });
+    try {
+      const [u, v] = [await registerUser(capped.app, 'Gus'), await registerUser(capped.app, 'Hal')];
+      const project = async (w: TestUser) => (await as(capped.app, w).post('/api/projects', { name: 'M' })).json().project.id as string;
+      const [pu, pv] = [await project(u), await project(v)];
+      const suggest = (w: TestUser, id: string) =>
+        as(capped.app, w).post('/api/ai/suggest', { projectId: id, field: 'equation', variable: { name: 'x', kind: 'aux', inputs: [] }, text: '', model: '' });
+      // requests the server refuses anyway do not count
+      expect((await suggest(v, pu)).statusCode).toBe(404);
+      expect((await suggest(u, pu)).statusCode).toBe(200);
+      expect((await as(capped.app, v).post('/api/ai/chat', { projectId: pv, messages: [{ role: 'user', content: 'hi' }], context })).statusCode).toBe(200);
+      const over = await suggest(v, pv);
+      expect(over.statusCode).toBe(429);
+      expect(over.json().error.code).toBe('ai_quota');
+    } finally {
+      await capped.close();
+    }
   });
 
   it('without an AI-Router there are no AI features', async () => {

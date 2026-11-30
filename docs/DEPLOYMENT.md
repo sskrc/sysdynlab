@@ -195,6 +195,7 @@ AI_ROUTER_TOKEN=air_...                          # AI-Router のアプリ用ト�
 AI_ROUTER_MODEL=gemma                            # GET /v1/models の id。未設定ならツールを呼べる最初のモデル
 AI_ROUTER_SUGGEST_MODEL=small                    # 式の予測用 (小さく速いモデル)。未設定なら AI_ROUTER_MODEL
 AI_SUGGEST=false                                 # 式の予測を止める (アシスタントは残る)
+AI_REQUESTS_PER_HOUR=3000                        # 全ユーザー合計の AI-Router へのリクエスト数/時
 ```
 
 - トークンは AI-Router の管理者が作ります。方針の `services` に `llm` があれば足ります
@@ -206,6 +207,12 @@ AI_SUGGEST=false                                 # 式の予測を止める (ア
   外部の API (`external: true` のモデル) を使う場合は、画面に注意を表示します。
 - 1 ユーザーあたりの上限: アシスタント 400 リクエスト/時、予測 1500 リクエスト/時。
   API トークン (`wvt_...`) からは使えません (スクリプトや外部の AI は MCP サーバーを使います)。
+- **誰が AI を使えるか**: サインインしたすべてのユーザーです (自分のプロジェクトを作れば使えます)。
+  `AUTH_REGISTRATION=true` (既定値) では誰でもアカウントを作れるので、無関係な人も AI-Router の枠を使えます。
+  OIDC でも、プロバイダーにサインインできる人なら誰でもアカウントが作られます (例えば Google をそのまま使う場合)。
+  一般公開しないサーバーでは `AUTH_REGISTRATION=false` にし、OIDC はプロバイダー側で利用者を絞ってください
+  (この組み合わせで AI を有効にすると、起動時に警告を出します)。どの構成でも、全ユーザー合計のリクエスト数は
+  `AI_REQUESTS_PER_HOUR` (既定 3000/時、アシスタントと予測の合計) で止まり、超えると AI タブにその旨を表示します。
 - AI-Router が止まっている・混んでいるときは、AI タブにその旨を表示するだけで、ほかの機能は動き続けます。
 
 ### 環境変数一覧
@@ -230,6 +237,7 @@ AI_SUGGEST=false                                 # 式の予測を止める (ア
 | `AI_ROUTER_MODEL` | ツールを呼べる最初のモデル | AI アシスタントのモデル |
 | `AI_ROUTER_SUGGEST_MODEL` | `AI_ROUTER_MODEL` | 式の予測のモデル |
 | `AI_SUGGEST` | `true` | 式の予測 |
+| `AI_REQUESTS_PER_HOUR` | `3000` | 全ユーザー合計の AI-Router へのリクエスト数の上限 (1 時間あたり) |
 
 ---
 
@@ -390,5 +398,11 @@ for predictions; default: `AI_ROUTER_MODEL`) and `AI_SUGGEST=false` (no predicti
 service in its AI-Router policy. Only the WebVensim server talks to the AI-Router; browsers never see its URL or
 token. What is sent: the open model (names, equations, units, documentation), the selected variables and the
 conversation. Limits per user: 400 assistant requests and 1500 predictions per hour; API tokens cannot use them.
+
+Every signed-in user can use the AI features. With `AUTH_REGISTRATION=true` (the default) anyone can create an
+account, and an OIDC provider creates one for anyone who can sign in there (e.g. Google as is), so strangers can
+spend the AI-Router's budget: for a server that is not for the public set `AUTH_REGISTRATION=false` and restrict
+users at the identity provider (the server warns on startup when the AI is on and registration is open). In every
+setup `AI_REQUESTS_PER_HOUR` (default 3000, assistant and predictions together) caps all users together.
 
 See the table in the Japanese section for all environment variables.

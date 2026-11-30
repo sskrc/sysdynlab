@@ -52,6 +52,8 @@ const envSchema = z.object({
   AI_ROUTER_SUGGEST_MODEL: z.string().optional(),
   /** Predict equations while the user types (default on when the AI-Router is configured). */
   AI_SUGGEST: boolish.default(true),
+  /** Requests to the AI-Router (answers and predictions of all users together) per hour: caps what the server spends. */
+  AI_REQUESTS_PER_HOUR: z.coerce.number().int().positive().default(3000),
 });
 
 /** The AI-Router the optional AI features use (absent: no AI features). */
@@ -62,6 +64,8 @@ export interface AiRouterConfig {
   model?: string;
   suggestModel?: string;
   suggest: boolean;
+  /** requests of all users together per hour */
+  requestsPerHour: number;
 }
 
 export interface Config {
@@ -165,7 +169,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       model: e.AI_ROUTER_MODEL?.trim() || undefined,
       suggestModel: e.AI_ROUTER_SUGGEST_MODEL?.trim() || undefined,
       suggest: e.AI_SUGGEST,
+      requestsPerHour: e.AI_REQUESTS_PER_HOUR,
     };
+    if (e.AUTH_LOCAL && e.AUTH_REGISTRATION) {
+      warn(
+        `[config] the AI features are on and anyone can sign up (AUTH_REGISTRATION): every new account can use the AI-Router, ` +
+          `up to AI_REQUESTS_PER_HOUR=${e.AI_REQUESTS_PER_HOUR} requests per hour for all users together. ` +
+          'Set AUTH_REGISTRATION=false if this server is not for the public.',
+      );
+    }
   }
 
   const publicUrl = e.PUBLIC_URL.replace(/\/+$/, '');

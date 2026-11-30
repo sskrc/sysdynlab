@@ -106,6 +106,13 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext) {
   const router = new AiRouter(cfg, ctx.log);
   const chatLimiter = new RateLimiter(CHAT_PER_HOUR, 60 * 60 * 1000);
   const suggestLimiter = new RateLimiter(SUGGEST_PER_HOUR, 60 * 60 * 1000);
+  // Accounts cost nothing where anyone can sign up (or sign in with an open identity provider):
+  // this caps what all of them together can spend of the AI-Router.
+  const serverLimiter = new RateLimiter(cfg.requestsPerHour, 60 * 60 * 1000);
+  /** Counts a request of a user who may make it against the server's hourly budget. */
+  const spend = () => {
+    if (!serverLimiter.hit('all')) throw new HttpError(429, 'ai_quota', 'The AI has been used too much on this server, try again later');
+  };
 
   /**
    * Whether the AI can be used now, the model the server picks by default (`model`, and
@@ -139,6 +146,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext) {
     const body = parseBody(chatBody, req.body);
     const role = await requireRole(ctx.db, body.projectId, user.id, 'viewer');
     if (!chatLimiter.hit(user.id)) throw new HttpError(429, 'rate_limited', 'Too many requests to the AI, try again later');
+    spend();
     const canEdit = ROLE_RANK[role] >= ROLE_RANK.editor;
     const model = body.aiModel ? await router.modelById(body.aiModel) : await router.chatModel();
 
@@ -203,6 +211,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext) {
     const body = parseBody(suggestBody, req.body);
     await requireRole(ctx.db, body.projectId, user.id, 'editor');
     if (!suggestLimiter.hit(user.id)) throw new HttpError(429, 'rate_limited', 'Too many predictions, try again later');
+    spend();
     const model = body.aiModel ? await router.modelById(body.aiModel) : await router.suggestModel();
     const abort = new AbortController();
     let gone = false;

@@ -879,6 +879,7 @@ export const en = {
       ai_model_unavailable: 'The AI model is not available.',
       ai_misconfigured: 'The AI is not set up correctly on this server (ask the administrator).',
       ai_timeout: 'The AI did not answer in time.',
+      ai_quota: 'The AI has been used a lot on this server in the last hour. Try again later.',
       rate_limited: 'You sent many requests to the AI. Try again later.',
       ai_error: 'The AI failed to answer.',
     },
