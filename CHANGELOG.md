@@ -12,6 +12,7 @@ another company.
   (`wv-embed/1` and `wv:*` before) and otherwise unchanged. The archive now has `LICENSES.txt`.
 - The server refuses to start in production with the example `SESSION_SECRET`.
 - Notebooks: a cell that prints very much no longer freezes the page.
+- The server stops within seconds although a browser keeps an unused connection open.
 - MIT license.
 
 There is no migration from WebVensim: names of databases, cookies and tokens changed with the project's.

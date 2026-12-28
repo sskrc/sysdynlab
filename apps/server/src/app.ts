@@ -53,6 +53,9 @@ function loggerOptions(config: Config, enabled: boolean): FastifyServerOptions['
   return { level: config.logLevel };
 }
 
+/** How long requests may still run when the server stops. */
+const CLOSE_GRACE_MS = 3000;
+
 export async function buildApp(config: Config, opts: BuildOptions = {}): Promise<SysDynLabApp> {
   const app = Fastify({
     logger: loggerOptions(config, opts.logger !== false),
@@ -163,7 +166,14 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
       clearInterval(purgeTimer);
       events.close(); // open event streams would keep the HTTP server from closing
       await collab.close();
-      await app.close();
+      // Requests under way get a moment to finish. A connection that never sent one (browsers open
+      // some in advance) does not count as idle for Node and would hold the server for a minute.
+      const cut = setTimeout(() => app.server.closeAllConnections(), CLOSE_GRACE_MS);
+      try {
+        await app.close();
+      } finally {
+        clearTimeout(cut);
+      }
       if (!opts.database) await database.close();
     },
   };
