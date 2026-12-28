@@ -117,5 +117,10 @@ test('in a low window the tools and the panels leave the diagram its room', asyn
 
   // high enough again: the column
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(async () => (await tools.boundingBox())!.height).toBeGreaterThan((await tools.boundingBox())!.width * 3);
+  await expect
+    .poll(async () => {
+      const box = (await tools.boundingBox())!; // height and width of the same moment
+      return box.height / box.width;
+    })
+    .toBeGreaterThan(3);
 });
