@@ -104,7 +104,12 @@ test('in a low window the tools and the panels leave the diagram its room', asyn
   const tools = page.getByRole('toolbar', { name: 'Tools' });
   const results = (await page.getByRole('tab', { name: 'Graph' }).boundingBox())!;
   // the column does not fit: the tools become a row at the top, all visible, above the results panel
-  await expect.poll(async () => (await tools.boundingBox())!.width).toBeGreaterThan((await tools.boundingBox())!.height * 3);
+  await expect
+    .poll(async () => {
+      const box = (await tools.boundingBox())!;
+      return box.width / box.height;
+    })
+    .toBeGreaterThan(3);
   const tb = (await tools.boundingBox())!;
   expect(tb.y + tb.height).toBeLessThan(results.y);
   await expect(tools.getByRole('button', { name: 'Graph / table' })).toBeInViewport({ ratio: 1 });
