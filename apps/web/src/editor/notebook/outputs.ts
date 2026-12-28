@@ -27,10 +27,19 @@ function truncateStart(text: string, max: number, note: string): string {
   return `${note}\n${cut.slice(cut.indexOf('\n') + 1)}`;
 }
 
-/** Appends stream text; only the last line can be rewritten by "\r", so only it is processed again. */
+/**
+ * Appends stream text; only the last line can be rewritten by "\r", so only it is processed again.
+ * `prev` never contains a "\r" (they are applied as they come), so text without one is just added:
+ * searching and copying up to MAX_STREAM_CHARS for every message made long outputs freeze the page.
+ */
 function appendStream(prev: string, add: string): string {
-  const nl = prev.lastIndexOf('\n');
-  const text = prev.slice(0, nl + 1) + applyCarriageReturns(prev.slice(nl + 1) + add);
+  let text: string;
+  if (add.includes('\r')) {
+    const nl = prev.lastIndexOf('\n');
+    text = prev.slice(0, nl + 1) + applyCarriageReturns(prev.slice(nl + 1) + add);
+  } else {
+    text = prev + add;
+  }
   // trim with some slack so that a long-running stream is not cut on every message
   return text.length > MAX_STREAM_CHARS * 1.2 ? truncateStart(text, MAX_STREAM_CHARS, '…') : text;
 }

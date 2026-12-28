@@ -11,6 +11,7 @@ another company.
 - Embedding: the archive is `sysdynlab-embed.tar.gz` and the protocol `sdl-embed/1`; its messages are `sdl:*`
   (`wv-embed/1` and `wv:*` before) and otherwise unchanged. The archive now has `LICENSES.txt`.
 - The server refuses to start in production with the example `SESSION_SECRET`.
+- Notebooks: a cell that prints very much no longer freezes the page.
 - MIT license.
 
 There is no migration from WebVensim: names of databases, cookies and tokens changed with the project's.
