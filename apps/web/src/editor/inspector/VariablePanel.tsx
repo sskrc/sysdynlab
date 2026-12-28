@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
-import { canonicalName, nameForEquation, type LookupTable, type Variable, type VariableKind } from '@webvensim/model';
-import { referencedNames } from '@webvensim/engine';
+import { canonicalName, nameForEquation, type LookupTable, type Variable, type VariableKind } from '@sysdynlab/model';
+import { referencedNames } from '@sysdynlab/engine';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Avatar, Badge, SegmentedControl, Switch } from '@/components/ui/misc';
@@ -411,7 +411,7 @@ function UnitsField({ value, onCommit, readOnly }: { value: string; onCommit: (v
   return (
     <>
       <Input
-        list="wv-units"
+        list="sdl-units"
         value={v}
         disabled={readOnly}
         className="h-8"
@@ -420,7 +420,7 @@ function UnitsField({ value, onCommit, readOnly }: { value: string; onCommit: (v
         onBlur={() => v !== value && onCommit(v.trim())}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      <datalist id="wv-units">
+      <datalist id="sdl-units">
         {[...new Set(['Dmnl', ...units])].map((u) => (
           <option key={u} value={u} />
         ))}

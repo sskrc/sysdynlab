@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 import { Spinner } from '@/components/ui/misc';
 import i18n, { LANGUAGES } from '@/i18n';
 import { setTheme } from '@/lib/theme';
@@ -12,7 +12,7 @@ import type { EditorContextValue, EditorProject } from '@/editor/session/hooks';
 import { EmbeddedFile, readMdl } from './EmbeddedFile';
 import { EMBED_PROTOCOL, isHostMessage, type EmbedConfig, type EmbedMessage } from './protocol';
 
-declare const __WEBVENSIM_VERSION__: string;
+declare const __SYSDYNLAB_VERSION__: string;
 
 const EMBED_USER: SessionUser = { id: 'embed', name: '', email: '', color: '#3b82f6', avatarUrl: null };
 
@@ -37,7 +37,7 @@ export function EmbedApp() {
   const { t } = useTranslation();
   const [file, setFile] = useState<OpenFile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** the page's origin, fixed by its first `wv:load`; until then only `wv:ready` goes out */
+  /** the page's origin, fixed by its first `sdl:load`; until then only `sdl:ready` goes out */
   const hostOrigin = useRef<string | null>(null);
   const current = useRef<EmbeddedFile | null>(null);
   const seq = useRef(0);
@@ -53,7 +53,7 @@ export function EmbedApp() {
       const msg: unknown = e.data;
       if (!isHostMessage(msg)) return;
       switch (msg.type) {
-        case 'wv:load': {
+        case 'sdl:load': {
           hostOrigin.current = e.origin;
           applyConfig(msg);
           try {
@@ -61,38 +61,38 @@ export function EmbedApp() {
             current.current = null;
             setError(null);
             setFile({ seq: ++seq.current, name: msg.name, readOnly: !!msg.readOnly, model, text });
-            post({ type: 'wv:loaded', warnings: warnings.map((w) => ({ code: w.code, message: w.message, line: w.line, varName: w.varName })) });
+            post({ type: 'sdl:loaded', warnings: warnings.map((w) => ({ code: w.code, message: w.message, line: w.line, varName: w.varName })) });
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             setFile(null);
             setError(message);
-            post({ type: 'wv:load-error', message });
+            post({ type: 'sdl:load-error', message });
           }
           return;
         }
-        case 'wv:config':
+        case 'sdl:config':
           applyConfig(msg);
           return;
-        case 'wv:save': {
+        case 'sdl:save': {
           const f = current.current;
           if (!f) {
-            post({ type: 'wv:save-error', requestId: msg.requestId, message: 'No file is open' });
+            post({ type: 'sdl:save-error', requestId: msg.requestId, message: 'No file is open' });
             return;
           }
           try {
             const bytes = f.serialize(msg.requestId);
             const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-            post({ type: 'wv:save-data', requestId: msg.requestId, data }, [data]);
+            post({ type: 'sdl:save-data', requestId: msg.requestId, data }, [data]);
           } catch (err) {
             f.saveFailed(msg.requestId);
-            post({ type: 'wv:save-error', requestId: msg.requestId, message: err instanceof Error ? err.message : String(err) });
+            post({ type: 'sdl:save-error', requestId: msg.requestId, message: err instanceof Error ? err.message : String(err) });
           }
           return;
         }
-        case 'wv:saved':
+        case 'sdl:saved':
           current.current?.saved(msg.requestId);
           return;
-        case 'wv:external-change': {
+        case 'sdl:external-change': {
           const f = current.current;
           if (!f) return;
           let changed = false;
@@ -102,7 +102,7 @@ export function EmbedApp() {
             toast.error(t('embed.loadFailed'), { description: err instanceof Error ? err.message : String(err) });
           }
           if (changed) toast(t('embed.externalChange'));
-          post({ type: 'wv:external-applied', changed });
+          post({ type: 'sdl:external-applied', changed });
           return;
         }
       }
@@ -110,11 +110,11 @@ export function EmbedApp() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
       e.preventDefault();
-      post({ type: 'wv:save-shortcut' });
+      post({ type: 'sdl:save-shortcut' });
     };
     window.addEventListener('message', onMessage);
     window.addEventListener('keydown', onKey);
-    window.parent.postMessage({ type: 'wv:ready', protocol: EMBED_PROTOCOL, version: __WEBVENSIM_VERSION__ } satisfies EmbedMessage, '*');
+    window.parent.postMessage({ type: 'sdl:ready', protocol: EMBED_PROTOCOL, version: __SYSDYNLAB_VERSION__ } satisfies EmbedMessage, '*');
     return () => {
       window.removeEventListener('message', onMessage);
       window.removeEventListener('keydown', onKey);
@@ -138,7 +138,7 @@ export function EmbedApp() {
   }
   const onSession = ({ session }: EditorContextValue) => {
     const f = new EmbeddedFile(session, file.text, (dirty) => {
-      if (hostOrigin.current) window.parent.postMessage({ type: 'wv:changed', dirty } satisfies EmbedMessage, hostOrigin.current);
+      if (hostOrigin.current) window.parent.postMessage({ type: 'sdl:changed', dirty } satisfies EmbedMessage, hostOrigin.current);
     });
     current.current = f;
     return () => {

@@ -23,7 +23,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger } from '@/components/ui/dropdown';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Badge, EmptyState, SegmentedControl, Spinner } from '@/components/ui/misc';
-import { createEmptyModel } from '@webvensim/model';
+import { createEmptyModel } from '@sysdynlab/model';
 import { api, type ProjectSummary } from '@/lib/api';
 import { cn, relativeTime } from '@/lib/utils';
 import { acceptedExtensions, importModelFile, type ImportResult } from '@/editor/io/importers';
@@ -443,7 +443,7 @@ function ImportDialog({ result, onClose }: { result: ImportResult & { fileName: 
   const { t } = useTranslation();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [name, setName] = useState(result.fileName.replace(/\.(mdl|json|wvm)$/i, ''));
+  const [name, setName] = useState(result.fileName.replace(/\.(mdl|json)$/i, ''));
   const counts = useMemo(() => {
     const vars = Object.values(result.model.variables);
     return {

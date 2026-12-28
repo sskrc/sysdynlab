@@ -1,11 +1,11 @@
 import type { AddressInfo } from 'node:net';
-import { getSettingsMap } from '@webvensim/model';
+import { getSettingsMap } from '@sysdynlab/model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import type { UserEvent } from '../src/events/hub';
 import { as, createTestApp, proofHeaders, registerUser, type TestUser } from './helpers';
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let base: string;
 let alice: TestUser;
 let bob: TestUser;
@@ -28,7 +28,7 @@ afterAll(async () => {
 async function openEvents(user: TestUser) {
   const ac = new AbortController();
   // like the page: the proof in the header
-  const res = await fetch(`${base}/api/events`, { headers: { cookie: `wv_session=${user.cookie}`, ...proofHeaders(user.cookie) }, signal: ac.signal });
+  const res = await fetch(`${base}/api/events`, { headers: { cookie: `sdl_session=${user.cookie}`, ...proofHeaders(user.cookie) }, signal: ac.signal });
   const events: UserEvent[] = [];
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();

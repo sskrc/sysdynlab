@@ -1,5 +1,5 @@
 import { ChartSpline, Database } from 'lucide-react';
-import type { VariableKind } from '@webvensim/model';
+import type { VariableKind } from '@sysdynlab/model';
 import { cn } from '@/lib/utils';
 import { AuxIcon, FlowIcon, StockIcon } from '../toolbar/icons';
 

@@ -2,10 +2,10 @@ import type { AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let base: string;
 let alice: TestUser;
 let token: string;
@@ -61,7 +61,7 @@ describe('MCP endpoint (JSON-RPC)', () => {
   it('negotiates the protocol version and lists tools', async () => {
     const init = await rpc(token, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } });
     expect(init.statusCode).toBe(200);
-    expect(init.json().result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'webvensim' }, capabilities: { tools: {} } });
+    expect(init.json().result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'sysdynlab' }, capabilities: { tools: {} } });
     expect(init.json().result.instructions).toContain('edit_model');
     const future = await rpc(token, 'initialize', { protocolVersion: '2099-01-01', capabilities: {}, clientInfo: { name: 'x', version: '1' } });
     expect(future.json().result.protocolVersion).toBe('2025-11-25');
@@ -112,7 +112,7 @@ describe('MCP with the official SDK client', () => {
   it('builds, simulates and documents a model', async () => {
     const client = await connect(token);
     try {
-      expect(client.getServerVersion()?.name).toBe('webvensim');
+      expect(client.getServerVersion()?.name).toBe('sysdynlab');
       const created = await call(client, 'create_project', { name: 'Bathtub' });
       const project = (created.project as { id: string; url: string }).id;
       expect((created.project as { url: string }).url).toBe(`http://localhost:5173/p/${project}`);
@@ -159,14 +159,14 @@ describe('MCP with the official SDK client', () => {
         project,
         notebook: 'Analysis',
         create: true,
-        cells: [{ type: 'markdown', source: '# Bathtub' }, { source: 'import webvensim as wv\nwv.simulate()' }],
+        cells: [{ type: 'markdown', source: '# Bathtub' }, { source: 'import sysdynlab as sdl\nsdl.simulate()' }],
       });
       expect(nb.created).toBe(true);
       const more = await call(client, 'add_notebook_cells', { project, notebook: 'analysis', cells: [{ source: 'print(1)' }], after: (nb.cellIds as string[])[0] });
       expect(more.created).toBe(false);
       await call(client, 'update_notebook_cell', { project, notebook: 'Analysis', cellId: (more.cellIds as string[])[0], source: 'print(2)' });
       const read = await call(client, 'read_notebook', { project, notebook: 'Analysis' });
-      expect((read.cells as { source: string }[]).map((c) => c.source)).toEqual(['# Bathtub', 'print(2)', 'import webvensim as wv\nwv.simulate()']);
+      expect((read.cells as { source: string }[]).map((c) => c.source)).toEqual(['# Bathtub', 'print(2)', 'import sysdynlab as sdl\nsdl.simulate()']);
       const list = await call(client, 'list_notebooks', { project });
       expect(list.notebooks).toEqual([{ id: nb.notebook, name: 'Analysis', cells: 3 }]);
 

@@ -1,6 +1,6 @@
 import type * as Y from 'yjs';
 import { create } from 'zustand';
-import { getSharedSlidersMap, type Model } from '@webvensim/model';
+import { getSharedSlidersMap, type Model } from '@sysdynlab/model';
 import { SERIES_COLORS } from '@/lib/utils';
 import type { ModelStore } from '../session/ModelStore';
 import type { ConstantInfo, Diagnostic, OutputInfo, RunData, RunRequest } from './protocol';
@@ -36,13 +36,13 @@ export interface SimState {
   /** ids of saved / scenario runs displayed next to the current run */
   compare: string[];
   autoRun: boolean;
-  synthesim: boolean;
+  liveTuning: boolean;
   /**
-   * SyntheSim slider values are shared with everybody who has the project open
+   * Live Tuning slider values are shared with everybody who has the project open
    * (kept in the project's Y.Doc); otherwise they are private to this browser tab.
    */
   syncSliders: boolean;
-  /** SyntheSim slider overrides (constant key -> value), shared or private (see syncSliders) */
+  /** Live Tuning slider overrides (constant key -> value), shared or private (see syncSliders) */
   overrides: Record<string, number>;
   /** model changed since the last run */
   stale: boolean;
@@ -66,7 +66,7 @@ const initial: SimState = {
   scenarioRuns: {},
   compare: [],
   autoRun: true,
-  synthesim: false,
+  liveTuning: false,
   syncSliders: true,
   overrides: {},
   stale: true,
@@ -77,10 +77,10 @@ const initial: SimState = {
 
 export const useSim = create<SimState>(() => ({ ...initial }));
 
-const SYNTHESIM_KEY = 'wv-synthesim';
-const SYNC_SLIDERS_KEY = 'wv-synthesim-sync';
+const LIVE_TUNING_KEY = 'sdl-live-tuning';
+const SYNC_SLIDERS_KEY = 'sdl-live-tuning-sync';
 /** Transaction origin of slider changes (not part of the undo history). */
-const SLIDER_ORIGIN = { source: 'synthesim' };
+const SLIDER_ORIGIN = { source: 'liveTuning' };
 
 /** On unless the user turned it off in this browser. */
 function preference(key: string): boolean {
@@ -137,7 +137,7 @@ export class SimController {
     const syncSliders = preference(SYNC_SLIDERS_KEY);
     useSim.setState({
       ...initial,
-      synthesim: preference(SYNTHESIM_KEY),
+      liveTuning: preference(LIVE_TUNING_KEY),
       syncSliders,
       overrides: syncSliders ? this.readShared() : {},
       saved: [],
@@ -161,7 +161,7 @@ export class SimController {
     const s = useSim.getState();
     if (!s.syncSliders) return;
     useSim.setState({ overrides: this.readShared() });
-    if (s.synthesim) void this.run();
+    if (s.liveTuning) void this.run();
   };
 
   private lastScenarios: Model['scenarios'] | null = null;
@@ -206,7 +206,7 @@ export class SimController {
         workerError: null,
       });
       const s = useSim.getState();
-      if (res.ok && (s.autoRun || s.synthesim)) await this.run();
+      if (res.ok && (s.autoRun || s.liveTuning)) await this.run();
       if (res.ok && Object.keys(this.store.getModel().scenarios).length) await this.runScenarios();
       return res.ok;
     } catch (e) {
@@ -215,7 +215,7 @@ export class SimController {
     }
   }
 
-  /** Runs the current model (with SyntheSim overrides). Coalesces bursts of requests. */
+  /** Runs the current model (with Live Tuning overrides). Coalesces bursts of requests. */
   async run(): Promise<void> {
     if (this.running) {
       this.runQueued = true;
@@ -227,7 +227,7 @@ export class SimController {
     const gen = ++this.runGen;
     useSim.setState({ running: true });
     try {
-      const req: RunRequest = { overrides: s.synthesim ? s.overrides : undefined };
+      const req: RunRequest = { overrides: s.liveTuning ? s.overrides : undefined };
       const res = await this.client.request<'run'>({ type: 'run', req });
       if (gen === this.runGen) {
         const run: Run = {
@@ -362,11 +362,11 @@ export class SimController {
     void this.run();
   }
 
-  setSynthesim(on: boolean): void {
-    // stopping SyntheSim drops private values; shared ones stay for the others
+  setLiveTuning(on: boolean): void {
+    // stopping Live Tuning drops private values; shared ones stay for the others
     const overrides = useSim.getState().syncSliders ? this.readShared() : {};
-    useSim.setState({ synthesim: on, ...(on ? {} : { overrides }) });
-    storePreference(SYNTHESIM_KEY, on);
+    useSim.setState({ liveTuning: on, ...(on ? {} : { overrides }) });
+    storePreference(LIVE_TUNING_KEY, on);
     void this.run();
   }
 

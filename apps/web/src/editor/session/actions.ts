@@ -27,20 +27,20 @@ import {
   type Variable,
   type VariableKind,
   type View,
-} from '@webvensim/model';
-import { renameInEquation } from '@webvensim/engine';
+} from '@sysdynlab/model';
+import { renameInEquation } from '@sysdynlab/engine';
 import i18n from '@/i18n';
 import { elementGeometry, transformCurvePoint, type Pt } from '../canvas/geometry';
 // subpaths: the editing operations (and their schemas) are only needed by the notebook kernel
-import { applyModelPatch, diffModels, isEmptyPatch, type ModelPatch } from '@webvensim/edit/patch';
+import { applyModelPatch, diffModels, isEmptyPatch, type ModelPatch } from '@sysdynlab/edit/patch';
 import {
   deleteItems as deleteItemsInModel,
   renameDimension as renameDimensionInModel,
   renameVariable as renameVariableInModel,
   setVariableKind as setVariableKindInModel,
   type ShapeOf,
-} from '@webvensim/edit/refactor';
-import { appendTerm, removeTerm } from '@webvensim/edit/terms';
+} from '@sysdynlab/edit/refactor';
+import { appendTerm, removeTerm } from '@sysdynlab/edit/terms';
 import type { EditorSession } from './collab';
 
 import { LOCAL_ORIGIN, SYSTEM_ORIGIN } from './origins';
@@ -50,7 +50,7 @@ export { LOCAL_ORIGIN };
 export type FlowEnd = { elementId: string } | { x: number; y: number };
 
 export interface ClipboardData {
-  kind: 'webvensim/clipboard';
+  kind: 'sysdynlab/clipboard';
   version: 1;
   elements: SketchElement[];
   connectors: Connector[];
@@ -179,7 +179,7 @@ export class EditorActions {
   }
 
   /**
-   * Runs a refactoring of @webvensim/edit on a copy of the model and writes the
+   * Runs a refactoring of @sysdynlab/edit on a copy of the model and writes the
    * changes as one undo step. `fn` returns false when there is nothing to do.
    */
   private edit(fn: (m: Model) => boolean, merge = false): void {
@@ -435,7 +435,7 @@ export class EditorActions {
     }, merge);
   }
 
-  /** Deletes elements/connectors with Vensim-like cascading rules (see @webvensim/edit). */
+  /** Deletes elements/connectors with Vensim-like cascading rules (see @sysdynlab/edit). */
   deleteItems(ids: string[]): void {
     const shapeOf: ShapeOf = (el) => {
       const s = this.shapeOf(el);
@@ -567,7 +567,7 @@ export class EditorActions {
     const connectors = Object.values(m.connectors).filter((c) => elSet.has(c.from) && elSet.has(c.to));
     const varIds = new Set(elements.filter((e) => 'varId' in e && e.type !== 'alias').map((e) => (e as { varId: string }).varId));
     const variables = [...varIds].map((id) => m.variables[id]).filter(Boolean);
-    return { kind: 'webvensim/clipboard', version: 1, elements, connectors, variables };
+    return { kind: 'sysdynlab/clipboard', version: 1, elements, connectors, variables };
   }
 
   /** Pastes clipboard content into `view`, offset by (dx, dy). Returns the new element ids. */
@@ -680,7 +680,7 @@ function renameMany(text: string, renames: Map<string, string>): string {
   let out = text;
   let i = 0;
   for (const [from, to] of renames) {
-    const tmp = `wvRenameTmp${i++}x${Math.random().toString(36).slice(2, 8)}`;
+    const tmp = `sdlRenameTmp${i++}x${Math.random().toString(36).slice(2, 8)}`;
     const next = renameInEquation(out, from, tmp);
     if (next !== out) temps.push([tmp, to]);
     out = next;

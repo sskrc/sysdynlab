@@ -1,5 +1,5 @@
 """
-IPython shell of the WebVensim notebook kernel (runs in Pyodide inside a Web Worker).
+IPython shell of the SysDynLab notebook kernel (runs in Pyodide inside a Web Worker).
 
 Outputs are sent to the page as nbformat-like messages through the `emit`
 callback given to `init` (kind, JSON payload).
@@ -155,13 +155,13 @@ _MAGIC_PIP_RE = re.compile(r"^(\s*)%\s*(?:micro)?pip\s+(.*)$")
 
 
 def _pip_transformer(lines):
-    """`%pip install x` / `!pip install x` -> `await __wv_pip__('install x')` (micropip is asynchronous)."""
+    """`%pip install x` / `!pip install x` -> `await __sdl_pip__('install x')` (micropip is asynchronous)."""
     out = []
     for line in lines:
         m = _PIP_RE.match(line) or _MAGIC_PIP_RE.match(line)
         if m:
             nl = "\n" if line.endswith("\n") else ""
-            out.append(f"{m.group(1)}await __wv_pip__({m.group(2).strip()!r}){nl}")
+            out.append(f"{m.group(1)}await __sdl_pip__({m.group(2).strip()!r}){nl}")
         else:
             out.append(line)
     return out
@@ -182,9 +182,9 @@ async def _pip(args):
         special = [p for p in rest if re.split(r"[<>=!~\[ ]", p, maxsplit=1)[0].lower() == "pysd"]
         others = [p for p in rest if p not in special]
         if special:
-            import _wv_bridge
+            import _sdl_bridge
 
-            await _wv_bridge.ensure_pysd()
+            await _sdl_bridge.ensure_pysd()
             print("PySD is ready.")
         if others:
             await micropip.install(others, keep_going=True)
@@ -263,7 +263,7 @@ def init(emit, font_path=None):
     Shell = _make_shell_class()
     shell = Shell.instance(colors="Linux", autoawait=True)
     shell.input_transformers_cleanup.insert(0, _pip_transformer)
-    shell.user_ns["__wv_pip__"] = _pip
+    shell.user_ns["__sdl_pip__"] = _pip
     try:
         from IPython.core import page
 
@@ -271,7 +271,7 @@ def init(emit, font_path=None):
         shell.set_hook("show_in_pager", lambda _self, data, start=0, screen_lines=0, pager_cmd=None: _pager(data))
     except Exception:
         pass
-    shell.run_cell("import webvensim as wv", store_history=False, silent=True)
+    shell.run_cell("import sysdynlab as sdl", store_history=False, silent=True)
     return sys.version.split()[0]
 
 
@@ -285,7 +285,7 @@ def prepare(code):
     except Exception:
         transformed = code
     packages = []
-    if re.search(r"\bwv\.|\bwebvensim\b", code) and "pandas" not in sys.modules:
+    if re.search(r"\bsdl\.|\bsysdynlab\b", code) and "pandas" not in sys.modules:
         packages += ["numpy", "pandas"]
     # pandas / PySD plotting imports matplotlib by itself
     if re.search(r"\.plot\b|\.hist\(|\.boxplot\(", code) and "matplotlib" not in sys.modules:

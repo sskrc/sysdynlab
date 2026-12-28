@@ -1,4 +1,4 @@
-import type { SimSettings } from '@webvensim/model';
+import type { SimSettings } from '@sysdynlab/model';
 import type { Program } from './compiler/types';
 import { createRng } from './runtime';
 

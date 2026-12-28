@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
-import type { Distribution, SensitivityParam, SensitivityResult } from '@webvensim/engine';
+import type { Distribution, SensitivityParam, SensitivityResult } from '@sysdynlab/engine';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Switch } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';

@@ -1,4 +1,4 @@
-import { canonicalName, DEFAULT_SETTINGS, type Model, type Variable } from '@webvensim/model';
+import { canonicalName, DEFAULT_SETTINGS, type Model, type Variable } from '@sysdynlab/model';
 import type { Diagnostic, DiagnosticField } from '../diagnostics';
 import { getBuiltin, getExtension } from '../functions/registry';
 import type { Expr } from '../parser/ast';

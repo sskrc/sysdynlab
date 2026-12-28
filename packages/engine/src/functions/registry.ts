@@ -1,4 +1,4 @@
-import { canonicalName } from '@webvensim/model';
+import { canonicalName } from '@sysdynlab/model';
 import { BUILTINS, UNSUPPORTED_FUNCTIONS, type BuiltinDef } from './builtins';
 
 export type FunctionCategory =

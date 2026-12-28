@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { IntegrationMethod, SimSettings } from '@webvensim/model';
+import type { IntegrationMethod, SimSettings } from '@sysdynlab/model';
 import { Field, Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useEditor, useModel, useSessionState } from '../session/hooks';
@@ -70,7 +70,7 @@ function UnitsInput({ value, onCommit, disabled }: { value: string; onCommit: (v
   return (
     <>
       <Input
-        list="wv-time-units"
+        list="sdl-time-units"
         value={v}
         disabled={disabled}
         onChange={(e) => setV(e.target.value)}
@@ -78,7 +78,7 @@ function UnitsInput({ value, onCommit, disabled }: { value: string; onCommit: (v
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         className="h-8"
       />
-      <datalist id="wv-time-units">
+      <datalist id="sdl-time-units">
         {TIME_UNITS.map((u) => (
           <option key={u} value={u} />
         ))}

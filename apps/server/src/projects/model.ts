@@ -1,7 +1,7 @@
-import { compile, normalizeKey } from '@webvensim/engine';
-import { applyModelPatch, applyOps, diagnose, EditError, parseOps, type Diagnosis, type LinkMode, type OpResult } from '@webvensim/edit';
-import { parseMdl } from '@webvensim/mdl';
-import { canonicalName, decodeModel, replaceDocContent, yDocToModel, type Model, type SimSettings } from '@webvensim/model';
+import { compile, normalizeKey } from '@sysdynlab/engine';
+import { applyModelPatch, applyOps, diagnose, EditError, parseOps, type Diagnosis, type LinkMode, type OpResult } from '@sysdynlab/edit';
+import { parseMdl } from '@sysdynlab/mdl';
+import { canonicalName, decodeModel, replaceDocContent, yDocToModel, type Model, type SimSettings } from '@sysdynlab/model';
 import type { UserRow } from '../auth/users';
 import type { AppContext } from '../context';
 import { HttpError, badRequest } from '../lib/errors';
@@ -9,7 +9,7 @@ import { createSnapshot } from './snapshots';
 
 /**
  * The model of a project as scripts and AI assistants use it: read, edit with
- * operations (@webvensim/edit), replace, simulate. Shared by the REST routes
+ * operations (@sysdynlab/edit), replace, simulate. Shared by the REST routes
  * (./routes.ts) and the MCP server (../mcp).
  */
 

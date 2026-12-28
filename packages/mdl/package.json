@@ -1,5 +1,5 @@
 {
-  "name": "@webvensim/mdl",
+  "name": "@sysdynlab/mdl",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,9 +13,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@webvensim/model": "workspace:*"
+    "@sysdynlab/model": "workspace:*"
   },
   "devDependencies": {
-    "@webvensim/engine": "workspace:*"
+    "@sysdynlab/engine": "workspace:*"
   }
 }

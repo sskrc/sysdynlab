@@ -1,12 +1,12 @@
-import { listFunctions } from '@webvensim/engine';
-import { OP_NAMES, opSchemas } from '@webvensim/edit';
+import { listFunctions } from '@sysdynlab/engine';
+import { OP_NAMES, opSchemas } from '@sysdynlab/edit';
 import { z } from 'zod';
 import { createZip } from '../lib/zip';
 import { MODELING_GUIDE } from './guide';
 import { pythonClient } from './pythonClient';
 
 /**
- * The WebVensim Agent Skill: a folder with SKILL.md, a reference of the
+ * The SysDynLab Agent Skill: a folder with SKILL.md, a reference of the
  * editing operations and functions, and the Python client, for AI agents that
  * run commands (Claude Code, Claude apps with code execution, other agents
  * that read SKILL.md). Generated for this server's URL and, when downloaded
@@ -61,7 +61,7 @@ export function operationsReference(): string {
   const parts = [
     '# Editing operations',
     '',
-    'Send them as `{"ops": [...]}` to `POST /api/projects/<id>/edit` (or `python3 scripts/webvensim.py edit <project> ops.json`). Options: `"dryRun": true` only checks; `"links": "sync" | "add" | "none"` controls the automatic arrows.',
+    'Send them as `{"ops": [...]}` to `POST /api/projects/<id>/edit` (or `python3 scripts/sysdynlab.py edit <project> ops.json`). Options: `"dryRun": true` only checks; `"links": "sync" | "add" | "none"` controls the automatic arrows.',
     '',
   ];
   for (const name of OP_NAMES) {
@@ -99,51 +99,51 @@ export function functionsReference(): string {
 
 function setupSection(key?: SkillKey): string {
   if (!key) {
-    return `The script needs the user's API token (created in WebVensim under *Account settings ▸ AI assistants & scripts*): the environment variable \`WEBVENSIM_TOKEN\`, or the file \`~/.config/webvensim/token\`. If neither exists, ask the user to create a token and store it there; never print a token.`;
+    return `The script needs the user's API token (created in SysDynLab under *Account settings ▸ AI assistants & scripts*): the environment variable \`SYSDYNLAB_TOKEN\`, or the file \`~/.config/sysdynlab/token\`. If neither exists, ask the user to create a token and store it there; never print a token.`;
   }
   const readOnly = key.readOnly
     ? ' The token is read-only: reading and simulating work, commands that change something (create, edit, import, restore, add-cell, set-cell, run) fail with 403. Ask the user for a token that may change data if they want changes.'
     : '';
-  return `\`scripts/webvensim.py\` contains the user's API token (it was downloaded with it), so the commands work as they are.${readOnly} Never print the token or show the script's \`DEFAULT_TOKEN\`, and do not copy this folder elsewhere. \`WEBVENSIM_TOKEN\` overrides the token. If the server answers 401, the token was deleted: ask the user to download the skill again.`;
+  return `\`scripts/sysdynlab.py\` contains the user's API token (it was downloaded with it), so the commands work as they are.${readOnly} Never print the token or show the script's \`DEFAULT_TOKEN\`, and do not copy this folder elsewhere. \`SYSDYNLAB_TOKEN\` overrides the token. If the server answers 401, the token was deleted: ask the user to download the skill again.`;
 }
 
 export function skillMarkdown(publicUrl: string, key?: SkillKey): string {
   return `---
-name: webvensim
-description: Build, edit, inspect and simulate system dynamics (stock-and-flow, Vensim-style) models in the user's WebVensim projects at ${publicUrl}. Use when the user asks to create or change a model, add stocks, flows or variables, run or compare simulations, or analyse feedback loops in WebVensim.
+name: sysdynlab
+description: Build, edit, inspect and simulate system dynamics (stock-and-flow, Vensim-style) models in the user's SysDynLab projects at ${publicUrl}. Use when the user asks to create or change a model, add stocks, flows or variables, run or compare simulations, or analyse feedback loops in SysDynLab.
 ---
 
-# WebVensim
+# SysDynLab
 
-WebVensim (${publicUrl}) is a collaborative, Vensim-compatible system dynamics modeling environment. Everything here goes through its REST API with \`scripts/webvensim.py\` (Python 3, standard library only). Changes appear live in the browser of everybody who has the project open.
+SysDynLab (${publicUrl}) is a collaborative, Vensim-compatible system dynamics modeling environment. Everything here goes through its REST API with \`scripts/sysdynlab.py\` (Python 3, standard library only). Changes appear live in the browser of everybody who has the project open.
 
 ## Setup
 
-${setupSection(key)} \`WEBVENSIM_URL\` overrides the server (default ${publicUrl}).
+${setupSection(key)} \`SYSDYNLAB_URL\` overrides the server (default ${publicUrl}).
 
 ## Commands
 
 \`\`\`bash
-python3 scripts/webvensim.py context                       # what the user has open: project, view (sheet) or notebook, selection
-python3 scripts/webvensim.py projects                      # id, role, name
-python3 scripts/webvensim.py create "Name" [--mdl file.mdl] # prints the id and the editor URL
-python3 scripts/webvensim.py summary <project>             # variables, settings, problems (JSON)
-python3 scripts/webvensim.py edit <project> ops.json [--dry-run]   # or '-' to read the operations from stdin
-python3 scripts/webvensim.py simulate <project> [--vars "A,B"] [--set "contact rate=8"] [--csv]
-python3 scripts/webvensim.py export <project> -o model.mdl
-python3 scripts/webvensim.py snapshots <project>  |  restore <project> <snapshot id>
-python3 scripts/webvensim.py notebooks <project>            # Python notebooks of the project
-python3 scripts/webvensim.py notebook <project> <notebook>  # cells with their last outputs
-python3 scripts/webvensim.py add-cell <project> <notebook> --file cell.py [--run] [--new]   # or the code as an argument / '-' for stdin
-python3 scripts/webvensim.py set-cell <project> <notebook> <cell id> --file cell.py
-python3 scripts/webvensim.py run <project> <notebook> [--cells id1,id2]   # prints outputs, saves plots as PNG files
+python3 scripts/sysdynlab.py context                       # what the user has open: project, view (sheet) or notebook, selection
+python3 scripts/sysdynlab.py projects                      # id, role, name
+python3 scripts/sysdynlab.py create "Name" [--mdl file.mdl] # prints the id and the editor URL
+python3 scripts/sysdynlab.py summary <project>             # variables, settings, problems (JSON)
+python3 scripts/sysdynlab.py edit <project> ops.json [--dry-run]   # or '-' to read the operations from stdin
+python3 scripts/sysdynlab.py simulate <project> [--vars "A,B"] [--set "contact rate=8"] [--csv]
+python3 scripts/sysdynlab.py export <project> -o model.mdl
+python3 scripts/sysdynlab.py snapshots <project>  |  restore <project> <snapshot id>
+python3 scripts/sysdynlab.py notebooks <project>            # Python notebooks of the project
+python3 scripts/sysdynlab.py notebook <project> <notebook>  # cells with their last outputs
+python3 scripts/sysdynlab.py add-cell <project> <notebook> --file cell.py [--run] [--new]   # or the code as an argument / '-' for stdin
+python3 scripts/sysdynlab.py set-cell <project> <notebook> <cell id> --file cell.py
+python3 scripts/sysdynlab.py run <project> <notebook> [--cells id1,id2]   # prints outputs, saves plots as PNG files
 \`\`\`
 
-\`<project>\` is an id, the editor URL (${publicUrl}/p/<id>), the exact name, or \`.\` for the project the user has open in WebVensim. \`<notebook>\` is an id, a name, or \`.\` for the notebook they have open. In Python: \`from webvensim import Client\` (see the docstring of the script).
+\`<project>\` is an id, the editor URL (${publicUrl}/p/<id>), the exact name, or \`.\` for the project the user has open in SysDynLab. \`<notebook>\` is an id, a name, or \`.\` for the notebook they have open. In Python: \`from sysdynlab import Client\` (see the docstring of the script).
 
 ## What the user has open
 
-The user usually has WebVensim open and talks about what they see: "this model", "this sheet", "the selected variable". \`context\` reports the project they have open, the view (diagram sheet) or notebook shown, and the selected variables. Work on that project (\`.\`), not on another one with a similar name; \`edit\` draws new variables in the view the user is looking at. Create projects or notebooks (\`add-cell --new\`) only when the user asks for a new one. If nothing is open and the user names no project, ask which one they mean.
+The user usually has SysDynLab open and talks about what they see: "this model", "this sheet", "the selected variable". \`context\` reports the project they have open, the view (diagram sheet) or notebook shown, and the selected variables. Work on that project (\`.\`), not on another one with a similar name; \`edit\` draws new variables in the view the user is looking at. Create projects or notebooks (\`add-cell --new\`) only when the user asks for a new one. If nothing is open and the user names no project, ask which one they mean.
 
 ## Workflow
 
@@ -168,14 +168,14 @@ All operations and their fields: [reference/operations.md](reference/operations.
 
 ## Python notebooks
 
-Projects have Jupyter-like notebooks. Their Python runs **in the user's browser** (Pyodide), not on the server: \`add-cell --run\` and \`run\` work while the user has the project open in WebVensim (same account) — otherwise ask them to open the editor URL. The cells run as if the user pressed Run; everybody sees the outputs. \`run\` prints the text output of each cell and saves plots as PNG files (\`image: <path>\` lines; look at them to judge the result). It stops at the first cell that fails: read the traceback, fix the cell with \`set-cell\` and run it again. The first run starts Python in the browser, which can take a minute.
+Projects have Jupyter-like notebooks. Their Python runs **in the user's browser** (Pyodide), not on the server: \`add-cell --run\` and \`run\` work while the user has the project open in SysDynLab (same account) — otherwise ask them to open the editor URL. The cells run as if the user pressed Run; everybody sees the outputs. \`run\` prints the text output of each cell and saves plots as PNG files (\`image: <path>\` lines; look at them to judge the result). It stops at the first cell that fails: read the traceback, fix the cell with \`set-cell\` and run it again. The first run starts Python in the browser, which can take a minute.
 
-In notebook code, \`import webvensim as wv\` is the open model:
+In notebook code, \`import sysdynlab as sdl\` is the open model:
 
-- \`wv.simulate({"constant": value}, final_time=…)\` → pandas DataFrame (fast, WebVensim's engine); \`wv.results()\` → the run shown in the editor
-- \`wv.variables()\`, \`wv.constants()\`, \`wv.summary()\`, \`wv.check()\` (problems of the model)
-- \`wv.pysd_model()\` → the model translated with PySD; \`wv.add_run(df, "name")\` shows a DataFrame in the editor's graphs
-- \`wv.edit([...operations...])\`, \`wv.add_stock\`, \`wv.add_flow(name, equation, source=…, to=…)\`, \`wv.add_constant\`, \`wv.set_equation\` change the model (undoable in the editor)
+- \`sdl.simulate({"constant": value}, final_time=…)\` → pandas DataFrame (fast, SysDynLab's engine); \`sdl.results()\` → the run shown in the editor
+- \`sdl.variables()\`, \`sdl.constants()\`, \`sdl.summary()\`, \`sdl.check()\` (problems of the model)
+- \`sdl.pysd_model()\` → the model translated with PySD; \`sdl.add_run(df, "name")\` shows a DataFrame in the editor's graphs
+- \`sdl.edit([...operations...])\`, \`sdl.add_stock\`, \`sdl.add_flow(name, equation, source=…, to=…)\`, \`sdl.add_constant\`, \`sdl.set_equation\` change the model (undoable in the editor)
 - numpy, pandas, scipy and matplotlib are available (\`%pip install\` adds pure-Python packages); plots are shown with matplotlib as usual.
 
 ${MODELING_GUIDE}
@@ -184,11 +184,11 @@ ${MODELING_GUIDE}
 
 export function skillFiles(publicUrl: string, key?: SkillKey): { path: string; data: string; mode?: number }[] {
   return [
-    { path: 'webvensim/SKILL.md', data: skillMarkdown(publicUrl, key) },
+    { path: 'sysdynlab/SKILL.md', data: skillMarkdown(publicUrl, key) },
     // with a token in it, only its owner may read the script
-    { path: 'webvensim/scripts/webvensim.py', data: pythonClient(publicUrl, key?.token), mode: key ? 0o700 : 0o755 },
-    { path: 'webvensim/reference/operations.md', data: operationsReference() },
-    { path: 'webvensim/reference/functions.md', data: functionsReference() },
+    { path: 'sysdynlab/scripts/sysdynlab.py', data: pythonClient(publicUrl, key?.token), mode: key ? 0o700 : 0o755 },
+    { path: 'sysdynlab/reference/operations.md', data: operationsReference() },
+    { path: 'sysdynlab/reference/functions.md', data: functionsReference() },
   ];
 }
 

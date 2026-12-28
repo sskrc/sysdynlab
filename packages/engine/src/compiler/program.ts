@@ -1,4 +1,4 @@
-import { canonicalName, type SimSettings } from '@webvensim/model';
+import { canonicalName, type SimSettings } from '@sysdynlab/model';
 import { extensionImpls } from '../functions/registry';
 import { createRng, RT, type RunContext } from '../runtime';
 import type { Compiler } from './compile';

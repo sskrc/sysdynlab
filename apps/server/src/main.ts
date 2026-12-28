@@ -30,7 +30,7 @@ async function main() {
 
   await app.listen({ port: config.port, host: config.host });
   app.log.info(
-    `WebVensim server ready on http://${config.host}:${config.port} (public URL ${config.publicUrl}, ` +
+    `SysDynLab server ready on http://${config.host}:${config.port} (public URL ${config.publicUrl}, ` +
       `db ${server.database.driver}, collab ws path /collab, OIDC providers: ${config.oidcProviders.map((p) => p.id).join(', ') || 'none'})`,
   );
 }

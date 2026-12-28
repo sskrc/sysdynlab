@@ -1,7 +1,7 @@
-import { analyze, listFunctions, type Diagnostic } from '@webvensim/engine';
-import { describeModel, diagnose, editOpSchema, editOptionsSchema } from '@webvensim/edit';
-import { writeMdl } from '@webvensim/mdl';
-import { canonicalName, createEmptyModel } from '@webvensim/model';
+import { analyze, listFunctions, type Diagnostic } from '@sysdynlab/engine';
+import { describeModel, diagnose, editOpSchema, editOptionsSchema } from '@sysdynlab/edit';
+import { writeMdl } from '@sysdynlab/mdl';
+import { canonicalName, createEmptyModel } from '@sysdynlab/model';
 import { z } from 'zod';
 import type { UserRow } from '../auth/users';
 import type { AppContext } from '../context';
@@ -38,12 +38,12 @@ const projectRef = z
   .min(1)
   .max(500)
   .optional()
-  .describe('The project: its id, its exact name, or its URL. Default: the project the user has open in WebVensim (see get_current_context).');
+  .describe('The project: its id, its exact name, or its URL. Default: the project the user has open in SysDynLab (see get_current_context).');
 
 const notebookRef = z.string().min(1).max(200).optional().describe('Notebook id or name. Default: the notebook the user has open in the editor.');
 
 const NO_OPEN_PROJECT =
-  'The user has no project open in WebVensim right now (in a browser signed in with this account), so it is not clear which project is meant. Ask the user, or give `project` (list_projects shows them).';
+  'The user has no project open in SysDynLab right now (in a browser signed in with this account), so it is not clear which project is meant. Ask the user, or give `project` (list_projects shows them).';
 
 function projectUrl(c: CallContext, id: string): string {
   return `${c.app.config.publicUrl}/p/${id}`;
@@ -127,7 +127,7 @@ function diagnosticsText(diags: Diagnostic[]): string {
 }
 
 export function createMcpServer(app: AppContext, version: string, instructions: string): McpServer<CallContext> {
-  const server = new McpServer<CallContext>({ name: 'webvensim', title: 'WebVensim', version, instructions }, (e) => {
+  const server = new McpServer<CallContext>({ name: 'sysdynlab', title: 'SysDynLab', version, instructions }, (e) => {
     if (e instanceof HttpError) {
       const diags = (e.extra?.diagnostics as Diagnostic[] | undefined) ?? [];
       return diags.length ? `${e.message}:\n${diagnosticsText(diags)}` : e.message;
@@ -139,7 +139,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'list_projects',
     title: 'List projects',
     description:
-      'Lists the WebVensim projects (models) you can open, most recently changed first, with your role and the URL of the editor. `open`: the user has the project open in WebVensim now; `current`: the one they used last (the default project of the other tools).',
+      'Lists the SysDynLab projects (models) you can open, most recently changed first, with your role and the URL of the editor. `open`: the user has the project open in SysDynLab now; `current`: the one they used last (the default project of the other tools).',
     input: z.strictObject({}),
     annotations: { readOnlyHint: true },
     async run(_, c) {
@@ -166,7 +166,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'get_current_context',
     title: 'What the user has open',
     description:
-      'Tells which project the user has open in WebVensim and what they are looking at: the view (diagram sheet) or notebook shown, the selected variables and the variable whose equation they are editing; `others` are further open editor windows. Call this first when the user does not name a project, or speaks of "this model", "this sheet", "this notebook" or "the selected variable". The other tools use this project and notebook when none is given, and edit_model draws new variables in this view.',
+      'Tells which project the user has open in SysDynLab and what they are looking at: the view (diagram sheet) or notebook shown, the selected variables and the variable whose equation they are editing; `others` are further open editor windows. Call this first when the user does not name a project, or speaks of "this model", "this sheet", "this notebook" or "the selected variable". The other tools use this project and notebook when none is given, and edit_model draws new variables in this view.',
     input: z.strictObject({}),
     annotations: { readOnlyHint: true },
     async run(_, c) {
@@ -405,7 +405,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
   server.tool({
     name: 'list_notebooks',
     title: 'List notebooks',
-    description: 'Lists the Python notebooks of a project. Their code runs in the browser of the user (Pyodide, with PySD, pandas, matplotlib and the `webvensim` module).',
+    description: 'Lists the Python notebooks of a project. Their code runs in the browser of the user (Pyodide, with PySD, pandas, matplotlib and the `sysdynlab` module).',
     input: z.strictObject({ project: projectRef }),
     annotations: { readOnlyHint: true },
     async run(args, c) {
@@ -430,7 +430,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'add_notebook_cells',
     title: 'Add notebook cells',
     description:
-      'Adds Python code or Markdown cells to a notebook (default: the one the user has open; a new notebook only with create: true). With run: true the new code cells are run right away and their outputs (text and plots) are returned. In the code, `import webvensim as wv` gives the open model: wv.simulate({...}), wv.results(), wv.variables(), wv.constants(), wv.pysd_model(), wv.add_run(df, "name"), wv.edit([...ops]); numpy, pandas, matplotlib and scipy are available.',
+      'Adds Python code or Markdown cells to a notebook (default: the one the user has open; a new notebook only with create: true). With run: true the new code cells are run right away and their outputs (text and plots) are returned. In the code, `import sysdynlab as sdl` gives the open model: sdl.simulate({...}), sdl.results(), sdl.variables(), sdl.constants(), sdl.pysd_model(), sdl.add_run(df, "name"), sdl.edit([...ops]); numpy, pandas, matplotlib and scipy are available.',
     input: z.strictObject({
       project: projectRef,
       notebook: notebookRef,
@@ -485,7 +485,7 @@ export function createMcpServer(app: AppContext, version: string, instructions: 
     name: 'run_notebook_cells',
     title: 'Run notebook cells',
     description:
-      'Runs cells of a notebook (default: all code cells, in order; it stops at the first error) and returns their outputs: text, errors and plots as images. Python runs in the browser of the user, so the project must be open there in WebVensim with the same account; the cells run as if the user pressed Run, and everybody sees the outputs.',
+      'Runs cells of a notebook (default: all code cells, in order; it stops at the first error) and returns their outputs: text, errors and plots as images. Python runs in the browser of the user, so the project must be open there in SysDynLab with the same account; the cells run as if the user pressed Run, and everybody sees the outputs.',
     input: z.strictObject({
       project: projectRef,
       notebook: notebookRef.describe('Notebook id or name. Default: the notebook that has `cellIds`, else the one the user has open.'),

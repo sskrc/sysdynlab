@@ -1,4 +1,4 @@
-import { canonicalName } from '@webvensim/model';
+import { canonicalName } from '@sysdynlab/model';
 
 export interface Term {
   sign: '+' | '-';

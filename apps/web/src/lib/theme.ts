@@ -11,7 +11,7 @@ function current(): Theme {
 export function setTheme(t: Theme): void {
   document.documentElement.classList.toggle('dark', t === 'dark');
   try {
-    localStorage.setItem('wv-theme', t);
+    localStorage.setItem('sdl-theme', t);
   } catch {
     /* ignore */
   }

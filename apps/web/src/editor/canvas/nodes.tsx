@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { CommentElement, Connector, FlowElement, SketchElement } from '@webvensim/model';
+import type { CommentElement, Connector, FlowElement, SketchElement } from '@sysdynlab/model';
 import { connectorGeometry, VALVE_R, type ElementGeometry, type FlowGeom, type LabelGeom, type Shape } from './geometry';
 
 export const INK = 'var(--diagram-ink)';

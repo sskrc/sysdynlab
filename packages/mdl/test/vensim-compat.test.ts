@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compile, normalizeKey } from '@webvensim/engine';
+import { compile, normalizeKey } from '@sysdynlab/engine';
 import { decodeMdlBytes, parseMdl } from '../src';
 
 const ROOT = resolve(__dirname, '../../../fixtures-external/test-models/tests');
@@ -159,7 +159,7 @@ describe.skipIf(!cases.length)('Vensim compatibility (SDXorg test-models)', () =
   const results: { name: string; outcome: Outcome }[] = [];
   for (const name of cases) {
     const dir = join(ROOT, name);
-    it.skipIf(KNOWN_UNSUPPORTED.has(name) && !process.env.WV_COMPAT_ALL)(name, () => {
+    it.skipIf(KNOWN_UNSUPPORTED.has(name) && !process.env.SDL_COMPAT_ALL)(name, () => {
       const outcome = runCase(dir);
       if (!outcome) return; // no reference output
       results.push({ name, outcome });

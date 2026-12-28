@@ -45,7 +45,7 @@ const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.s
 test.beforeEach(async ({ page }) => {
   await registerUser(page, 'Phone');
   // the tour is tested on large screens
-  await page.evaluate(() => localStorage.setItem('wv-onboarding-done', '1'));
+  await page.evaluate(() => localStorage.setItem('sdl-onboarding-done', '1'));
 });
 
 test('a phone shows the diagram on the whole screen, the tools along the bottom and the panels as sheets', async ({ page }) => {

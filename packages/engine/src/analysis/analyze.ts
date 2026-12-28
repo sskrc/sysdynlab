@@ -1,4 +1,4 @@
-import { canonicalName, type LookupTable, type Model, type Polarity, type Variable } from '@webvensim/model';
+import { canonicalName, type LookupTable, type Model, type Polarity, type Variable } from '@sysdynlab/model';
 import { getBuiltin } from '../functions/registry';
 import { walk, type CallExpr, type Expr } from '../parser/ast';
 import { parseExpression } from '../parser/parser';

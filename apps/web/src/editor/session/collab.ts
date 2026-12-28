@@ -1,6 +1,6 @@
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import * as Y from 'yjs';
-import { modelToYDoc, type Model } from '@webvensim/model';
+import { modelToYDoc, type Model } from '@sysdynlab/model';
 import { api, type Role, type User } from '@/lib/api';
 import { ModelStore } from './ModelStore';
 import { LOAD_ORIGIN } from './origins';
@@ -13,7 +13,7 @@ export interface PeerState {
   cursor?: { x: number; y: number } | null;
   selection?: string[];
   editing?: string | null;
-  /** key of the shared SyntheSim slider being moved */
+  /** key of the shared Live Tuning slider being moved */
   slider?: string | null;
   /** notebook open in the main area */
   notebook?: string | null;
@@ -54,7 +54,7 @@ const ACTIVITY_THROTTLE_MS = 2000;
 /**
  * Everything that belongs to one open model: the shared document, its model snapshot, the
  * connection state and the presence of others. The editor only talks to this; where the
- * document comes from is the subclass's business — a WebVensim server ({@link CollabSession})
+ * document comes from is the subclass's business — a SysDynLab server ({@link CollabSession})
  * or the page itself ({@link LocalSession}, for an editor embedded in another application).
  */
 export abstract class EditorSession {
@@ -177,7 +177,7 @@ export abstract class EditorSession {
   }
 }
 
-/** A project on the WebVensim server, edited together through Hocuspocus. */
+/** A project on the SysDynLab server, edited together through Hocuspocus. */
 export class CollabSession extends EditorSession {
   readonly provider: HocuspocusProvider;
 

@@ -1,4 +1,4 @@
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 import { describeModel, type VariableSummary } from './describe';
 
 function variableLine(v: VariableSummary, maxEq: number): string {

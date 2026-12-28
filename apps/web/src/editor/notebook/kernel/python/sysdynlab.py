@@ -1,32 +1,32 @@
 """
-webvensim — the model that is open in the WebVensim editor, from Python.
+sysdynlab — the model that is open in the SysDynLab editor, from Python.
 
-Every notebook starts with ``import webvensim as wv``. The functions always
+Every notebook starts with ``import sysdynlab as sdl``. The functions always
 see the current state of the (shared) model, so edits in the diagram are
 picked up by the next call.
 
-    model = wv.pysd_model()        # translate the current model with PySD
+    model = sdl.pysd_model()        # translate the current model with PySD
     run = model.run()              # pandas DataFrame
-    wv.results()                   # what WebVensim simulated (incl. SyntheSim sliders)
-    wv.simulate({"contact rate": 8})   # fast re-run with WebVensim's engine
-    wv.add_run(run, "PySD")        # show a DataFrame as a run in WebVensim's graphs
-    wv.set_constant("contact rate", 8) # change the model for everybody
+    sdl.results()                   # what SysDynLab simulated (incl. Live Tuning sliders)
+    sdl.simulate({"contact rate": 8})   # fast re-run with SysDynLab's engine
+    sdl.add_run(run, "PySD")        # show a DataFrame as a run in SysDynLab's graphs
+    sdl.set_constant("contact rate", 8) # change the model for everybody
 
 Building and changing the model (for everybody; Ctrl+Z in the editor undoes it):
 
-    wv.add_stock("Population", initial=1000, units="people")
-    wv.add_flow("births", "Population * birth rate", to="Population", units="people/Year")
-    wv.add_constant("birth rate", 0.03, units="1/Year")
-    wv.set_equation("births", "Population * birth rate * crowding")
-    wv.edit([{"op": "renameVariable", "name": "births", "newName": "births per year"}])
-    wv.check()                     # problems of the model (DataFrame)
+    sdl.add_stock("Population", initial=1000, units="people")
+    sdl.add_flow("births", "Population * birth rate", to="Population", units="people/Year")
+    sdl.add_constant("birth rate", 0.03, units="1/Year")
+    sdl.set_equation("births", "Population * birth rate * crowding")
+    sdl.edit([{"op": "renameVariable", "name": "births", "newName": "births per year"}])
+    sdl.check()                     # problems of the model (DataFrame)
 """
 
 import hashlib
 import json
 import os
 
-import _wv_bridge as _bridge
+import _sdl_bridge as _bridge
 
 __all__ = [
     "project_name",
@@ -57,7 +57,7 @@ __all__ = [
     "summary",
 ]
 
-_WORK_DIR = "/home/pyodide/.webvensim"
+_WORK_DIR = "/home/pyodide/.sysdynlab"
 
 
 def _call(fn, *args, error=ValueError):
@@ -75,7 +75,7 @@ def _call(fn, *args, error=ValueError):
 
 
 def project_name() -> str:
-    """Name of the WebVensim project."""
+    """Name of the SysDynLab project."""
     return json.loads(_bridge.info())["projectName"]
 
 
@@ -92,7 +92,7 @@ def save_mdl(path: str = "model.mdl") -> str:
 
 
 def model_json() -> dict:
-    """The current model in WebVensim's JSON format (variables, views, settings, ...)."""
+    """The current model in SysDynLab's JSON format (variables, views, settings, ...)."""
     return json.loads(_call(_bridge.model_json, error=RuntimeError))
 
 
@@ -124,7 +124,7 @@ def variables():
 
 
 def constants():
-    """Constants that can be changed (SyntheSim / ``simulate(params)``) and their model values, as a Series."""
+    """Constants that can be changed (Live Tuning / ``simulate(params)``) and their model values, as a Series."""
     import pandas as pd
 
     rows = json.loads(_call(_bridge.constants, error=RuntimeError))
@@ -132,7 +132,7 @@ def constants():
 
 
 def results():
-    """The run WebVensim shows right now (including SyntheSim slider values) as a DataFrame, or None."""
+    """The run SysDynLab shows right now (including Live Tuning slider values) as a DataFrame, or None."""
     data = _bridge.results()
     if data is None:
         return None
@@ -141,7 +141,7 @@ def results():
 
 def simulate(params=None, *, initial_time=None, final_time=None, time_step=None, saveper=None, method=None, return_columns=None):
     """
-    Simulates the current model with WebVensim's engine (much faster than PySD) and returns a DataFrame.
+    Simulates the current model with SysDynLab's engine (much faster than PySD) and returns a DataFrame.
 
     params: {constant name: value} overrides, like PySD's ``model.run(params=...)``.
     method: "euler", "rk2" or "rk4".
@@ -215,7 +215,7 @@ def set_constant(name, value=None):
 
 def add_run(data, name="Python", *, color=None):
     """
-    Shows simulation results in WebVensim's graphs next to its own runs (e.g. to compare PySD with WebVensim).
+    Shows simulation results in SysDynLab's graphs next to its own runs (e.g. to compare PySD with SysDynLab).
     ``data``: a DataFrame indexed by time (like ``model.run()``) or a dict {variable: values} with a "time" key.
     Columns are matched with the model's variables by name. Returns the matched column names.
     """
@@ -283,7 +283,7 @@ class EditResult(dict):
 
 def edit(ops, *, dry_run=False, links=None):
     """
-    Changes the model with editing operations, the same as WebVensim's REST API and AI (MCP) tools:
+    Changes the model with editing operations, the same as SysDynLab's REST API and AI (MCP) tools:
     addVariable, updateVariable, renameVariable, deleteVariable, connectFlow, addLink, deleteLink,
     setSettings, addDimension, setScenario, addComment, addGraph, ...  (snake_case names work too).
 

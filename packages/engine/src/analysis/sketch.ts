@@ -1,4 +1,4 @@
-import { canonicalName, type Model } from '@webvensim/model';
+import { canonicalName, type Model } from '@sysdynlab/model';
 import type { Diagnostic } from '../diagnostics';
 import { referencedNames } from '../parser/text';
 

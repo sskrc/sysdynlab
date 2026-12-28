@@ -1,5 +1,5 @@
-import { createEmptyModel, type Model } from '@webvensim/model';
-import { decodeMdlBytes, parseMdl } from '@webvensim/mdl';
+import { createEmptyModel, type Model } from '@sysdynlab/model';
+import { decodeMdlBytes, parseMdl } from '@sysdynlab/mdl';
 import { findImporter, getPlugins } from '@/plugins/registry';
 
 export interface ImportWarning {
@@ -15,7 +15,7 @@ export interface ImportResult {
   format: string;
 }
 
-/** Parses a Vensim .mdl file or a WebVensim JSON model. */
+/** Parses a Vensim .mdl file or a SysDynLab JSON model. */
 export async function importModelFile(file: File): Promise<ImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const lower = file.name.toLowerCase();
@@ -24,7 +24,7 @@ export async function importModelFile(file: File): Promise<ImportResult> {
     const r = await plugin.import({ name: file.name, bytes });
     return { ...r, format: plugin.id };
   }
-  if (lower.endsWith('.json') || lower.endsWith('.wvm')) {
+  if (lower.endsWith('.json')) {
     const text = new TextDecoder().decode(bytes);
     return { model: normalizeJsonModel(JSON.parse(text)), warnings: [], format: 'json' };
   }
@@ -34,9 +34,9 @@ export async function importModelFile(file: File): Promise<ImportResult> {
 }
 
 function normalizeJsonModel(raw: unknown): Model {
-  if (!raw || typeof raw !== 'object') throw new Error('Not a WebVensim model file');
+  if (!raw || typeof raw !== 'object') throw new Error('Not a SysDynLab model file');
   const m = raw as Partial<Model>;
-  if (!m.variables || typeof m.variables !== 'object') throw new Error('Not a WebVensim model file (missing variables)');
+  if (!m.variables || typeof m.variables !== 'object') throw new Error('Not a SysDynLab model file (missing variables)');
   const base = createEmptyModel();
   return {
     info: { ...base.info, ...(m.info ?? {}) },
@@ -53,7 +53,7 @@ function normalizeJsonModel(raw: unknown): Model {
 
 /** Value for <input type="file" accept>. Includes formats added by plugins. */
 export function acceptedExtensions(): string {
-  const exts = ['.mdl', '.json', '.wvm'];
+  const exts = ['.mdl', '.json'];
   for (const p of getPlugins()) for (const imp of p.importers ?? []) exts.push(...imp.extensions.map((e) => `.${e}`));
   return [...new Set(exts)].join(',');
 }

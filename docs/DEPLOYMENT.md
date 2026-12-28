@@ -1,4 +1,4 @@
-# WebVensim デプロイガイド / Deployment guide
+# SysDynLab デプロイガイド / Deployment guide
 
 日本語の後に英語版があります。 / English version below.
 
@@ -8,7 +8,7 @@
 
 ### 構成
 
-WebVensim のサーバー (`apps/server`) は 1 つの Node.js プロセスで次を提供します。
+SysDynLab のサーバー (`apps/server`) は 1 つの Node.js プロセスで次を提供します。
 
 - REST API (`/api/...`)
 - 同時編集用 WebSocket (`/collab`, Hocuspocus/Yjs)
@@ -35,15 +35,15 @@ Vite の開発サーバーはモジュールを 1 つずつ (約 900 リクエ�
 (`pnpm dev` / `pnpm dev:remote` 共通。ここに無いホスト名でのアクセスは Vite が拒否します):
 
 ```bash
-WEB_HOST=0.0.0.0 EXTRA_ORIGINS=http://192.168.1.10:5173,http://myhost:5173 pnpm dev:remote
+WEB_HOST=0.0.0.0 EXTRA_ORIGINS=http://192.0.2.10:5173,http://myhost:5173 pnpm dev:remote
 ```
 `http://127.0.0.1:5173` でアクセスする場合は `EXTRA_ORIGINS=http://127.0.0.1:5173` を設定してください
 (CSRF 対策で Origin を検査しているため)。
 
 - 設定項目は `apps/server/.env.example` を参照 (環境変数で渡します)。
 - 開発用 DB は `apps/server/data/pglite` に保存されます。消すと初期化されます。
-- PostgreSQL を使う場合: `DATABASE_URL=postgres://user:pass@localhost:5433/webvensim pnpm dev:server`
-- テスト: `pnpm --filter @webvensim/server test`
+- PostgreSQL を使う場合: `DATABASE_URL=postgres://user:pass@localhost:5433/sysdynlab pnpm dev:server`
+- テスト: `pnpm --filter @sysdynlab/server test`
 
 ### 2. Docker Compose (本番相当)
 
@@ -64,24 +64,24 @@ Web アプリの JS/CSS はビルド時に Brotli / gzip で圧縮済みのフ�
 (nginx はアプリが返す `X-Accel-Buffering: no` に従います。HTTP/2 で配信すると同時接続数の制限も気になりません)。
 
 データは名前付きボリューム `postgres-data` に保存されます。バックアップ例:
-`docker compose exec postgres pg_dump -U webvensim webvensim > backup.sql`
+`docker compose exec postgres pg_dump -U sysdynlab sysdynlab > backup.sql`
 
 ### 3. Authentik を有効にする (OIDC ログイン)
 
-WebVensim は OpenID Connect で Authentik と連携します。同梱のブループリント
-`deploy/authentik/blueprints/webvensim.yaml` が Authentik 側のプロバイダーと
+SysDynLab は OpenID Connect で Authentik と連携します。同梱のブループリント
+`deploy/authentik/blueprints/sysdynlab.yaml` が Authentik 側のプロバイダーと
 アプリケーションを自動作成します。
 
 1. `deploy/.env` で次を設定します。
    - `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_PG_PASS`, `AUTHENTIK_BOOTSTRAP_PASSWORD` (管理者 `akadmin` のパスワード)
-   - `WEBVENSIM_OIDC_CLIENT_SECRET` (長いランダム文字列。Authentik と WebVensim で共有)
-   - `OIDC_AUTHENTIK_ISSUER=http://localhost:9000/application/o/webvensim/`
-     (ブラウザから見た Authentik の URL + `/application/o/webvensim/`。末尾の `/` も必要)
+   - `SYSDYNLAB_OIDC_CLIENT_SECRET` (長いランダム文字列。Authentik と SysDynLab で共有)
+   - `OIDC_AUTHENTIK_ISSUER=http://localhost:9000/application/o/sysdynlab/`
+     (ブラウザから見た Authentik の URL + `/application/o/sysdynlab/`。末尾の `/` も必要)
 2. 起動: `docker compose --profile authentik up -d --build`
 3. 初回起動後 1〜2 分でブループリントが適用されます。
    管理画面 http://localhost:9000/if/admin/ (ユーザー `akadmin`) の
-   「Applications → Applications」に **WebVensim** があることを確認します。
-4. WebVensim のログイン画面に「Authentik でログイン」ボタンが表示されます。
+   「Applications → Applications」に **SysDynLab** があることを確認します。
+4. SysDynLab のログイン画面に「Authentik でログイン」ボタンが表示されます。
 
 補足:
 
@@ -93,7 +93,7 @@ WebVensim は OpenID Connect で Authentik と連携します。同梱のブル�
   にしてください (Authentik のユーザーのメールが信頼できる場合のみ)。リンクしない場合でも、
   ローカルアカウントでログイン中に「Authentik でログイン」を実行すればそのアカウントに紐付けられます。
 - Authentik を別ホスト・HTTPS で運用する場合は `OIDC_AUTHENTIK_ISSUER` を
-  `https://auth.example.com/application/o/webvensim/` にし、`OIDC_AUTHENTIK_INTERNAL_URL` を空にします。
+  `https://auth.example.com/application/o/sysdynlab/` にし、`OIDC_AUTHENTIK_INTERNAL_URL` を空にします。
 
 ### 4. Google ログイン (Authentik 経由)
 
@@ -104,7 +104,7 @@ WebVensim は OpenID Connect で Authentik と連携します。同梱のブル�
 3. `deploy/.env` に `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` を設定し、
    `docker compose --profile authentik up -d` で再作成します。
    ブループリントが Google ソースを作成し、Authentik のログイン画面に Google ボタンを追加します。
-4. 利用者は WebVensim の「Authentik でログイン」→ Authentik の「Google」ボタンでログインできます。
+4. 利用者は SysDynLab の「Authentik でログイン」→ Authentik の「Google」ボタンでログインできます。
 
 手動で設定する場合: Authentik 管理画面 → Directory → Federation and Social login →
 Create → Google OAuth Source。作成後、Flows and Stages → Stages →
@@ -123,7 +123,7 @@ Docker も Authentik も不要で、すべて無料の範囲で使えます (請
    承認済みのリダイレクト URI に **`<PUBLIC_URL>/api/auth/oidc/google/callback`**
    (開発環境では `http://localhost:5173/api/auth/oidc/google/callback`) を追加します。
    Google は `localhost` 以外では `https://` とドメイン名を要求します (IP アドレスは不可)。
-4. 表示されたクライアント ID とシークレットを WebVensim に設定します。開発環境では
+4. 表示されたクライアント ID とシークレットを SysDynLab に設定します。開発環境では
    `apps/server/.env` (Git 管理外。サーバー起動時に読み込まれます) に書けば十分です。
 
 ```bash
@@ -151,8 +151,8 @@ OIDC_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx
   アプリは `/python/manifest.json` があれば自動的にこちらを使います。
 
   ```bash
-  pnpm --filter @webvensim/web vendor:python            # PySD・matplotlib・scikit-learn など (約 80 MB)
-  pnpm --filter @webvensim/web vendor:python -- --all   # Pyodide の全パッケージ
+  pnpm --filter @sysdynlab/web vendor:python            # PySD・matplotlib・scikit-learn など (約 80 MB)
+  pnpm --filter @sysdynlab/web vendor:python -- --all   # Pyodide の全パッケージ
   # Docker では deploy/.env に VENDOR_PYTHON=1 を書いて docker compose up -d --build
   ```
 
@@ -168,7 +168,7 @@ OIDC_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx
   `connect-src` に CDN と PyPI を許可してください (自前配信なら `'self'` のみで可)。
 
 セキュリティ: ノートブックのコードは共同編集者が書いたものでも、実行した人のブラウザで動きます。
-API はセッション Cookie に加えてページだけが読める証明 (`wv_csrf` Cookie を `X-WV-CSRF`
+API はセッション Cookie に加えてページだけが読める証明 (`sdl_csrf` Cookie を `X-SDL-CSRF`
 ヘッダーで送る) を要求するため、ノートブックのコードからログイン中のユーザーとして
 API を呼ぶことはできません。
 
@@ -199,14 +199,14 @@ AI_REQUESTS_PER_HOUR=3000                        # 全ユーザー合計の AI-R
 ```
 
 - トークンは AI-Router の管理者が作ります。方針の `services` に `llm` があれば足ります
-  (`AI_ROUTER_APP_TOKENS = "webvensim:app"` で作る `app` 型でも可)。アシスタント用のモデルは
+  (`AI_ROUTER_APP_TOKENS = "sysdynlab:app"` で作る `app` 型でも可)。アシスタント用のモデルは
   ツール呼び出し (`tools: true`) ができるものを選んでください。
-- 通信は WebVensim のサーバーから AI-Router へだけ行います。ブラウザは AI-Router の URL もトークンも知りません。
+- 通信は SysDynLab のサーバーから AI-Router へだけ行います。ブラウザは AI-Router の URL もトークンも知りません。
   リクエストには `X-AI-End-User` (ユーザー ID) と `X-AI-Priority: interactive` を付けます。
 - AI に送るのは、開いているモデルの内容 (変数名・式・単位・説明)、選択中の変数名と会話です。
   外部の API (`external: true` のモデル) を使う場合は、画面に注意を表示します。
 - 1 ユーザーあたりの上限: アシスタント 400 リクエスト/時、予測 1500 リクエスト/時。
-  API トークン (`wvt_...`) からは使えません (スクリプトや外部の AI は MCP サーバーを使います)。
+  API トークン (`sdlt_...`) からは使えません (スクリプトや外部の AI は MCP サーバーを使います)。
 - **誰が AI を使えるか**: サインインしたすべてのユーザーです (自分のプロジェクトを作れば使えます)。
   `AUTH_REGISTRATION=true` (既定値) では誰でもアカウントを作れるので、無関係な人も AI-Router の枠を使えます。
   OIDC でも、プロバイダーにサインインできる人なら誰でもアカウントが作られます (例えば Google をそのまま使う場合)。
@@ -245,7 +245,7 @@ AI_REQUESTS_PER_HOUR=3000                        # 全ユーザー合計の AI-R
 
 ### Overview
 
-The WebVensim server (`apps/server`) is a single Node.js process providing the
+The SysDynLab server (`apps/server`) is a single Node.js process providing the
 REST API (`/api`), the collaboration WebSocket (`/collab`, Hocuspocus/Yjs) and,
 in production, the built single-page app. Data lives in PostgreSQL; without
 `DATABASE_URL` an embedded PGlite database is stored in `PGLITE_DIR`, so local
@@ -269,13 +269,13 @@ address and add those origins (works for `pnpm dev` and `pnpm dev:remote`; Vite
 rejects host names that are not listed):
 
 ```bash
-WEB_HOST=0.0.0.0 EXTRA_ORIGINS=http://192.168.1.10:5173,http://myhost:5173 pnpm dev:remote
+WEB_HOST=0.0.0.0 EXTRA_ORIGINS=http://192.0.2.10:5173,http://myhost:5173 pnpm dev:remote
 ```
 
 If you use another origin (e.g.
 `http://127.0.0.1:5173`) add it to `EXTRA_ORIGINS` — state-changing requests
 are checked against the allowed origins (CSRF protection). All settings are
-documented in `apps/server/.env.example`. Tests: `pnpm --filter @webvensim/server test`.
+documented in `apps/server/.env.example`. Tests: `pnpm --filter @sysdynlab/server test`.
 
 ### 2. Docker Compose
 
@@ -297,18 +297,18 @@ HTTP/2 also avoids the browser's per-host connection limit.
 
 ### 3. Enabling Authentik
 
-The blueprint `deploy/authentik/blueprints/webvensim.yaml` creates the OAuth2/OIDC
-provider and the `webvensim` application in Authentik automatically.
+The blueprint `deploy/authentik/blueprints/sysdynlab.yaml` creates the OAuth2/OIDC
+provider and the `sysdynlab` application in Authentik automatically.
 
 1. In `deploy/.env` set `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_PG_PASS`,
    `AUTHENTIK_BOOTSTRAP_PASSWORD` (password of the `akadmin` user),
-   `WEBVENSIM_OIDC_CLIENT_SECRET`, and
-   `OIDC_AUTHENTIK_ISSUER=http://localhost:9000/application/o/webvensim/`
-   (browser-facing Authentik URL + `/application/o/webvensim/`, trailing slash included).
+   `SYSDYNLAB_OIDC_CLIENT_SECRET`, and
+   `OIDC_AUTHENTIK_ISSUER=http://localhost:9000/application/o/sysdynlab/`
+   (browser-facing Authentik URL + `/application/o/sysdynlab/`, trailing slash included).
 2. `docker compose --profile authentik up -d --build`
 3. After a minute or two the blueprint is applied; check *Applications* in
    http://localhost:9000/if/admin/.
-4. The WebVensim login page now shows "Log in with Authentik".
+4. The SysDynLab login page now shows "Log in with Authentik".
 
 The app container talks to Authentik through `OIDC_AUTHENTIK_INTERNAL_URL`
 (default `http://authentik-server:9000`) while sending the public Host header,
@@ -363,8 +363,8 @@ Python and no configuration. Requirements:
   whenever `/python/manifest.json` exists:
 
   ```bash
-  pnpm --filter @webvensim/web vendor:python            # PySD, matplotlib, scikit-learn, ... (~80 MB)
-  pnpm --filter @webvensim/web vendor:python -- --all   # every Pyodide package
+  pnpm --filter @sysdynlab/web vendor:python            # PySD, matplotlib, scikit-learn, ... (~80 MB)
+  pnpm --filter @sysdynlab/web vendor:python -- --all   # every Pyodide package
   # Docker: put VENDOR_PYTHON=1 into deploy/.env, then docker compose up -d --build
   ```
 
@@ -376,7 +376,7 @@ Python and no configuration. Requirements:
 
 Security: notebook code — possibly written by a collaborator — runs in the browser of whoever
 runs it. The API requires, besides the session cookie, a proof only the page can read (the
-`wv_csrf` cookie sent as `X-WV-CSRF` header), so notebook code cannot call the API as the
+`sdl_csrf` cookie sent as `X-SDL-CSRF` header), so notebook code cannot call the API as the
 signed-in user.
 
 ### 7. AI features (AI-Router, optional)
@@ -395,7 +395,7 @@ one, no AI UI is shown and nothing else changes.
 Settings: `AI_ROUTER_URL` and `AI_ROUTER_TOKEN` (both required), optionally `AI_ROUTER_MODEL` (an id of
 `GET /v1/models`; default: the first model that can call tools), `AI_ROUTER_SUGGEST_MODEL` (a small, fast model
 for predictions; default: `AI_ROUTER_MODEL`) and `AI_SUGGEST=false` (no predictions). The token needs the `llm`
-service in its AI-Router policy. Only the WebVensim server talks to the AI-Router; browsers never see its URL or
+service in its AI-Router policy. Only the SysDynLab server talks to the AI-Router; browsers never see its URL or
 token. What is sent: the open model (names, equations, units, documentation), the selected variables and the
 conversation. Limits per user: 400 assistant requests and 1500 predictions per hour; API tokens cannot use them.
 

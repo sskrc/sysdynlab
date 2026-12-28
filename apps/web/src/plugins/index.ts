@@ -4,7 +4,7 @@ import './engineExtensions';
 
 export * from './registry';
 
-/** Registers the plugins that ship with WebVensim. Add your own here. */
+/** Registers the plugins that ship with SysDynLab. Add your own here. */
 export function registerBuiltinPlugins(): void {
   registerPlugin(markdownDocPlugin);
 }

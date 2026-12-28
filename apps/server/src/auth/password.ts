@@ -16,6 +16,6 @@ export async function verifyPassword(hashValue: string, password: string): Promi
 /** Constant-ish time dummy verification to avoid user enumeration by timing. */
 let dummyHash: Promise<string> | null = null;
 export async function dummyVerify(password: string): Promise<void> {
-  dummyHash ??= hashPassword('webvensim-dummy-password');
+  dummyHash ??= hashPassword('sysdynlab-dummy-password');
   await verifyPassword(await dummyHash, password);
 }

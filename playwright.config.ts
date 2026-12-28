@@ -32,7 +32,7 @@ export default defineConfig({
     ...(AI
       ? [
           {
-            command: 'pnpm --filter @webvensim/server exec tsx ../../e2e/fakeAiRouter.ts',
+            command: 'pnpm --filter @sysdynlab/server exec tsx ../../e2e/fakeAiRouter.ts',
             url: `http://127.0.0.1:${AI_PORT}/healthz`,
             reuseExistingServer: false,
             timeout: 60_000,
@@ -41,7 +41,7 @@ export default defineConfig({
         ]
       : []),
     {
-      command: 'pnpm --filter @webvensim/server exec tsx src/main.ts',
+      command: 'pnpm --filter @sysdynlab/server exec tsx src/main.ts',
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
@@ -57,11 +57,11 @@ export default defineConfig({
       },
     },
     {
-      command: `pnpm --filter @webvensim/web exec vite --port ${WEB_PORT} --strictPort`,
+      command: `pnpm --filter @sysdynlab/web exec vite --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { WV_API_URL: `http://127.0.0.1:${API_PORT}` },
+      env: { SDL_API_URL: `http://127.0.0.1:${API_PORT}` },
     },
   ],
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SketchElement } from '@webvensim/model';
+import type { SketchElement } from '@sysdynlab/model';
 import { useActions, useModel } from '../session/hooks';
 import { useUI, type Viewport } from '../state/uiStore';
 import type { ElementGeometry } from './geometry';

@@ -9,7 +9,7 @@ export interface Viewport {
   zoom: number;
 }
 
-export type RightTab = 'inspect' | 'model' | 'analysis' | 'synthesim' | 'ai';
+export type RightTab = 'inspect' | 'model' | 'analysis' | 'liveTuning' | 'ai';
 export type BottomTab = 'graph' | 'table' | 'strip' | 'runs' | 'sensitivity' | 'optimize' | `plugin:${string}`;
 
 export interface PanelVisibility {
@@ -155,7 +155,7 @@ export function notebookSplitShown(s: Pick<UIState, 'notebookSplit'>, compact = 
   return s.notebookSplit && !compact;
 }
 
-const PREFS_KEY = 'wv-editor-prefs-v2';
+const PREFS_KEY = 'sdl-editor-prefs-v2';
 const PERSISTED = [
   'rightWidth',
   'bottomHeight',

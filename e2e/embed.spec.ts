@@ -8,7 +8,7 @@ import { expect, test, type Frame, type Page } from '@playwright/test';
  * The embedded editor (embed.html, docs/EMBEDDING.md) as another application uses it: the
  * built files under a path of their own, the policies the guide recommends (no eval on the
  * page, eval only in the simulation worker, no network), and a page that frames it and talks
- * `wv-embed/1`. No WebVensim server runs.
+ * `sdl-embed/1`. No SysDynLab server runs.
  */
 
 const ROOT = join(import.meta.dirname, '..');
@@ -21,12 +21,12 @@ const WORKER_POLICY = "script-src 'self' 'unsafe-eval'; connect-src 'none'; obje
 
 const HOST_HTML = `<!doctype html><meta charset="utf-8"><title>host</title><link rel="icon" href="data:,">
 <style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style>
-<iframe id="wv" src="/libs/webvensim/embed.html?theme=light&lang=en"></iframe>
+<iframe id="sdl" src="/libs/sysdynlab/embed.html?theme=light&lang=en"></iframe>
 <script src="/host.js"></script>`;
 // what the editor says, for the test to wait on
-const HOST_JS = `window.wv = [];
-addEventListener('message', (e) => { if (e.source === document.getElementById('wv').contentWindow) window.wv.push(e.data); });
-window.send = (msg, transfer) => document.getElementById('wv').contentWindow.postMessage(msg, location.origin, transfer || []);`;
+const HOST_JS = `window.sdl = [];
+addEventListener('message', (e) => { if (e.source === document.getElementById('sdl').contentWindow) window.sdl.push(e.data); });
+window.send = (msg, transfer) => document.getElementById('sdl').contentWindow.postMessage(msg, location.origin, transfer || []);`;
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
@@ -35,13 +35,13 @@ let origin = '';
 
 test.beforeAll(async () => {
   // the files as built (in the release workflow: the ones that go out)
-  if (!existsSync(join(DIST, 'embed.html'))) execSync('pnpm --filter @webvensim/web build:embed', { cwd: ROOT, stdio: 'inherit' });
+  if (!existsSync(join(DIST, 'embed.html'))) execSync('pnpm --filter @sysdynlab/web build:embed', { cwd: ROOT, stdio: 'inherit' });
   server = createServer((req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     if (path === '/host.html') return void res.writeHead(200, { 'content-type': 'text/html' }).end(HOST_HTML);
     if (path === '/host.js') return void res.writeHead(200, { 'content-type': 'text/javascript' }).end(HOST_JS);
-    if (!path.startsWith('/libs/webvensim/')) return void res.writeHead(404).end();
-    const file = normalize(join(DIST, path.slice('/libs/webvensim/'.length)));
+    if (!path.startsWith('/libs/sysdynlab/')) return void res.writeHead(404).end();
+    const file = normalize(join(DIST, path.slice('/libs/sysdynlab/'.length)));
     if (!file.startsWith(DIST) || !existsSync(file)) return void res.writeHead(404).end();
     const policy = /\/assets\/sim-worker-[^/]+\.js$/.test(path) ? WORKER_POLICY : PAGE_POLICY;
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-security-policy': policy });
@@ -60,13 +60,13 @@ type Msg = { type: string; [k: string]: unknown };
 
 async function next(page: Page, type: string, after = 0): Promise<Msg> {
   const handle = await page.waitForFunction(
-    ([t, n]) => (window as unknown as { wv: Msg[] }).wv.slice(n as number).find((m) => m.type === t) ?? null,
+    ([t, n]) => (window as unknown as { sdl: Msg[] }).sdl.slice(n as number).find((m) => m.type === t) ?? null,
     [type, after] as const,
   );
   return (await handle.jsonValue()) as Msg;
 }
 
-const count = (page: Page) => page.evaluate(() => (window as unknown as { wv: Msg[] }).wv.length);
+const count = (page: Page) => page.evaluate(() => (window as unknown as { sdl: Msg[] }).sdl.length);
 
 async function send(page: Page, msg: Record<string, unknown>, bytes?: Buffer) {
   await page.evaluate(
@@ -80,10 +80,10 @@ async function send(page: Page, msg: Record<string, unknown>, bytes?: Buffer) {
 
 async function savedText(page: Page, requestId: string): Promise<string> {
   const n = await count(page);
-  await send(page, { type: 'wv:save', requestId });
-  await next(page, 'wv:save-data', n);
+  await send(page, { type: 'sdl:save', requestId });
+  await next(page, 'sdl:save-data', n);
   return page.evaluate(
-    (id) => new TextDecoder().decode((window as unknown as { wv: Msg[] }).wv.find((m) => m.type === 'wv:save-data' && m.requestId === id)!.data as ArrayBuffer),
+    (id) => new TextDecoder().decode((window as unknown as { sdl: Msg[] }).sdl.find((m) => m.type === 'sdl:save-data' && m.requestId === id)!.data as ArrayBuffer),
     requestId,
   );
 }
@@ -103,15 +103,15 @@ test('the embedded editor opens, simulates, saves and takes changes made elsewhe
   });
 
   await page.goto(`${origin}/host.html`);
-  expect(await next(page, 'wv:ready')).toMatchObject({ protocol: 'wv-embed/1' });
+  expect(await next(page, 'sdl:ready')).toMatchObject({ protocol: 'sdl-embed/1' });
 
-  await send(page, { type: 'wv:load', name: 'population.mdl' }, POPULATION);
-  await next(page, 'wv:loaded');
+  await send(page, { type: 'sdl:load', name: 'population.mdl' }, POPULATION);
+  await next(page, 'sdl:loaded');
   const frame = editorFrame(page);
   await expect(frame.locator('[data-name="Population"]').first()).toBeVisible();
   // the model compiled and ran in the worker, under the worker's own policy
   await expect(frame.getByText('Model OK')).toBeVisible();
-  // nothing of the WebVensim app around it
+  // nothing of the SysDynLab app around it
   await expect(frame.getByRole('button', { name: 'Share' })).toHaveCount(0);
   await expect(frame.getByText('population.mdl')).toBeVisible();
 
@@ -124,37 +124,37 @@ test('the embedded editor opens, simulates, saves and takes changes made elsewhe
   await page.keyboard.press('Control+A');
   await page.keyboard.type('0.05');
   await page.keyboard.press('Control+Enter');
-  expect(await next(page, 'wv:changed', n)).toMatchObject({ dirty: true });
+  expect(await next(page, 'sdl:changed', n)).toMatchObject({ dirty: true });
 
   // saving gives the .mdl text; the page's "saved" makes the document clean again
   const text = await savedText(page, 'r1');
   expect(text.startsWith('{UTF-8}')).toBe(true);
   expect(text).toMatch(/birth rate normal\s*=\s*0\.05/);
   n = await count(page);
-  await send(page, { type: 'wv:saved', requestId: 'r1' });
-  expect(await next(page, 'wv:changed', n)).toMatchObject({ dirty: false });
+  await send(page, { type: 'sdl:saved', requestId: 'r1' });
+  expect(await next(page, 'sdl:changed', n)).toMatchObject({ dirty: false });
 
   // the file changed elsewhere: applied to the open document, which stays clean
   n = await count(page);
-  await send(page, { type: 'wv:external-change' }, Buffer.from(text.replace(/(birth rate normal\s*=\s*)0\.05/, '$10.08')));
-  expect(await next(page, 'wv:external-applied', n)).toMatchObject({ changed: true });
+  await send(page, { type: 'sdl:external-change' }, Buffer.from(text.replace(/(birth rate normal\s*=\s*)0\.05/, '$10.08')));
+  expect(await next(page, 'sdl:external-applied', n)).toMatchObject({ changed: true });
   await expect(frame.getByText('The file was changed elsewhere')).toBeVisible();
   expect(await savedText(page, 'r2')).toMatch(/birth rate normal\s*=\s*0\.08/);
   // the bytes it saved itself change nothing
   n = await count(page);
-  await send(page, { type: 'wv:external-change' }, Buffer.from(text.replace(/(birth rate normal\s*=\s*)0\.05/, '$10.08')));
-  expect(await next(page, 'wv:external-applied', n)).toMatchObject({ changed: false });
+  await send(page, { type: 'sdl:external-change' }, Buffer.from(text.replace(/(birth rate normal\s*=\s*)0\.05/, '$10.08')));
+  expect(await next(page, 'sdl:external-applied', n)).toMatchObject({ changed: false });
 
   // Ctrl+S is the page's to handle
   n = await count(page);
   await frame.locator('[data-name="Population"]').first().click();
   await page.keyboard.press('Control+s');
-  await next(page, 'wv:save-shortcut', n);
+  await next(page, 'sdl:save-shortcut', n);
 
   // read-only, dark and Japanese
   n = await count(page);
-  await send(page, { type: 'wv:load', name: 'sir.mdl', readOnly: true, theme: 'dark', lang: 'ja' }, readFileSync(join(ROOT, 'packages/mdl/samples/sir-ja.mdl')));
-  await next(page, 'wv:loaded', n);
+  await send(page, { type: 'sdl:load', name: 'sir.mdl', readOnly: true, theme: 'dark', lang: 'ja' }, readFileSync(join(ROOT, 'packages/mdl/samples/sir-ja.mdl')));
+  await next(page, 'sdl:loaded', n);
   await expect(frame.getByText('閲覧のみ')).toBeVisible();
   expect(await frame.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true);
 
@@ -165,9 +165,9 @@ test('in a frame as narrow as a phone, the embedded editor takes the phone layou
   // the frame is the editor's screen: the page gives it the size of its box and does not scale it
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto(`${origin}/host.html`);
-  await next(page, 'wv:ready');
-  await send(page, { type: 'wv:load', name: 'population.mdl' }, POPULATION);
-  await next(page, 'wv:loaded');
+  await next(page, 'sdl:ready');
+  await send(page, { type: 'sdl:load', name: 'population.mdl' }, POPULATION);
+  await next(page, 'sdl:loaded');
   const frame = editorFrame(page);
   await expect(frame.locator('[data-name="Population"]').first()).toBeVisible();
 

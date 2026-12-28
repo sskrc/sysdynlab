@@ -9,18 +9,18 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
 /**
- * AI assistants work on what the user has open in WebVensim: the project, the
+ * AI assistants work on what the user has open in SysDynLab: the project, the
  * view (sheet) or notebook shown, the selection — see collab/presence.ts and
  * projects/openEditors.ts.
  */
 
 const run = promisify(execFile);
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let base: string;
 let alice: TestUser;
 let bob: TestUser;
@@ -249,11 +249,11 @@ describe('what the user has open', () => {
     const a = await newProject('Script context', [{ op: 'addVariable', name: 'Stock', kind: 'stock', initial: '1' }]);
     await openWindow(alice, a, { activeAt: Date.now() });
     await until(context, (c) => c.current?.project.id === a, 'the window');
-    const dir = mkdtempSync(join(tmpdir(), 'wv-ctx-'));
+    const dir = mkdtempSync(join(tmpdir(), 'sdl-ctx-'));
     windows.push(() => rmSync(dir, { recursive: true, force: true }));
-    const script = join(dir, 'webvensim.py');
-    writeFileSync(script, (await server.app.inject({ method: 'GET', url: '/api/integrations/webvensim.py' })).body);
-    const env = { ...process.env, WEBVENSIM_URL: base, WEBVENSIM_TOKEN: token };
+    const script = join(dir, 'sysdynlab.py');
+    writeFileSync(script, (await server.app.inject({ method: 'GET', url: '/api/integrations/sysdynlab.py' })).body);
+    const env = { ...process.env, SYSDYNLAB_URL: base, SYSDYNLAB_TOKEN: token };
     const ctx = JSON.parse((await run('python3', [script, 'context'], { env })).stdout);
     expect(ctx.current.project).toMatchObject({ id: a, name: 'Script context' });
     const summary = JSON.parse((await run('python3', [script, 'summary', '.'], { env })).stdout);

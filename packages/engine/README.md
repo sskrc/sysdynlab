@@ -1,8 +1,8 @@
-# @webvensim/engine
+# @sysdynlab/engine
 
 Vensim-compatible system dynamics engine: equation parser, compiler,
 simulator, analysis, units check, sensitivity analysis and optimization.
-Pure TypeScript, no runtime dependencies besides `@webvensim/model`; runs in
+Pure TypeScript, no runtime dependencies besides `@sysdynlab/model`; runs in
 Node and in browsers / Web Workers.
 
 > The compiler generates JavaScript with `new Function`, so pages that run it
@@ -11,7 +11,7 @@ Node and in browsers / Web Workers.
 ## Usage
 
 ```ts
-import { compile, analyze, checkUnits, runSensitivity, optimize } from '@webvensim/engine';
+import { compile, analyze, checkUnits, runSensitivity, optimize } from '@sysdynlab/engine';
 
 const { diagnostics, program } = compile(model);          // never throws for model errors
 if (program) {
@@ -43,8 +43,9 @@ if (program) {
 - Constants (static expressions without dependencies) can be overridden per run; static parts of the
   model are evaluated once.
 
-Validated against the SDXorg `test-models` suite (105 of the 123 models with reference output pass;
-the rest use unsupported features listed below).
+Validated against the [SDXorg `test-models`](https://github.com/SDXorg/test-models) suite: of its 153 Vensim
+models 125 match the reference output within 0.1 %; the other 28 use features listed below
+(`KNOWN_UNSUPPORTED` in `packages/mdl/test/vensim-compat.test.ts`).
 
 ## Not supported
 

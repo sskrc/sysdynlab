@@ -297,13 +297,13 @@ function RunControls({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { sim } = useEditor();
   const settings = useModel((m) => m.settings);
-  const { running, compiling, compileOk, autoRun, synthesim, stale, lastRunMs, compiledOnce } = useSim(
+  const { running, compiling, compileOk, autoRun, liveTuning, stale, lastRunMs, compiledOnce } = useSim(
     useShallow((s) => ({
       running: s.running,
       compiling: s.compiling,
       compileOk: s.compileOk,
       autoRun: s.autoRun,
-      synthesim: s.synthesim,
+      liveTuning: s.liveTuning,
       stale: s.stale,
       lastRunMs: s.lastRunMs,
       compiledOnce: s.compiledOnce,
@@ -362,24 +362,24 @@ function RunControls({ compact }: { compact?: boolean }) {
           <AutoRunSwitch />
         </PopoverContent>
       </Popover>
-      <Tooltip content={t('sim.synthesimHint')} side="bottom">
+      <Tooltip content={t('sim.liveTuningHint')} side="bottom">
         <Button
           variant="ghost"
           size="sm"
-          className={cn('h-8', synthesim && 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--fg))] hover:bg-warning-soft')}
-          onClick={() => toggleSynthesim(sim, synthesim)}
+          className={cn('h-8', liveTuning && 'bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,var(--fg))] hover:bg-warning-soft')}
+          onClick={() => toggleLiveTuning(sim, liveTuning)}
         >
           <Zap />
-          <span className="hidden md:inline">SyntheSim</span>
+          <span className="hidden md:inline">{t('panels.liveTuning')}</span>
         </Button>
       </Tooltip>
     </div>
   );
 }
 
-function toggleSynthesim(sim: ReturnType<typeof useEditor>['sim'], on: boolean) {
-  sim.setSynthesim(!on);
-  if (!on) useUI.getState().set({ rightOpen: true, rightTab: 'synthesim', bottomOpen: true });
+function toggleLiveTuning(sim: ReturnType<typeof useEditor>['sim'], on: boolean) {
+  sim.setLiveTuning(!on);
+  if (!on) useUI.getState().set({ rightOpen: true, rightTab: 'liveTuning', bottomOpen: true });
 }
 
 function AutoRunSwitch() {
@@ -650,7 +650,7 @@ function MoreMenu({
 function CompactMenuItems({ onOpen }: { onOpen: (d: DialogName) => void }) {
   const { t } = useTranslation();
   const { sim, features } = useEditor();
-  const synthesim = useSim((s) => s.synthesim);
+  const liveTuning = useSim((s) => s.liveTuning);
   const notebook = useNotebookToggle();
   return (
     <>
@@ -671,8 +671,8 @@ function CompactMenuItems({ onOpen }: { onOpen: (d: DialogName) => void }) {
         <Settings2 />
         {t('sim.settings')}
       </DropdownItem>
-      <DropdownCheckboxItem checked={synthesim} onSelect={() => toggleSynthesim(sim, synthesim)}>
-        SyntheSim
+      <DropdownCheckboxItem checked={liveTuning} onSelect={() => toggleLiveTuning(sim, liveTuning)}>
+        {t('panels.liveTuning')}
       </DropdownCheckboxItem>
       <DropdownSeparator />
     </>

@@ -13,7 +13,7 @@ import {
   type Model,
   type SketchElement,
   type Variable,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 import { cssToVensim } from './colors';
 import { formatLookupBody } from './lookup';
 import { fmtNum } from './scan';

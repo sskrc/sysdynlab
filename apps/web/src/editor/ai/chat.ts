@@ -1,5 +1,5 @@
-import { modelContextText } from '@webvensim/edit/model-text';
-import { canonicalName } from '@webvensim/model';
+import { modelContextText } from '@sysdynlab/edit/model-text';
+import { canonicalName } from '@sysdynlab/model';
 import { create } from 'zustand';
 import i18n from '@/i18n';
 import { ApiError } from '@/lib/api';

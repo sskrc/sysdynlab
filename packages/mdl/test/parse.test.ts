@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalName, type FlowElement, type GraphElement, type Model, type Variable } from '@webvensim/model';
+import { canonicalName, type FlowElement, type GraphElement, type Model, type Variable } from '@sysdynlab/model';
 import { decodeMdlBytes, parseLookup, parseMdl } from '../src';
 
 const byName = (m: Model, name: string): Variable => {

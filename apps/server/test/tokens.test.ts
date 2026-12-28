@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
 describe('personal API tokens', () => {
-  let server: WebVensimApp;
+  let server: SysDynLabApp;
   let alice: TestUser;
 
   beforeAll(async () => {
@@ -21,8 +21,8 @@ describe('personal API tokens', () => {
     const res = await as(server.app, alice).post('/api/users/me/tokens', { name: 'script' });
     expect(res.statusCode).toBe(200);
     const { token, info } = res.json();
-    expect(token).toMatch(/^wvt_/);
-    expect(info.prefix).toBe(token.slice(0, 10));
+    expect(token).toMatch(/^sdlt_/);
+    expect(info.prefix).toBe(token.slice(0, 'sdlt_'.length + 6));
 
     const me = await bearer(token, 'GET', '/api/auth/me');
     expect(me.statusCode).toBe(200);
@@ -52,7 +52,7 @@ describe('personal API tokens', () => {
     const res = await bearer(token, 'GET', '/api/projects');
     expect(res.statusCode).toBe(401);
     expect(res.json().error.code).toBe('invalid_token');
-    expect((await bearer('wvt_nope', 'GET', '/api/projects')).statusCode).toBe(401);
+    expect((await bearer('sdlt_nope', 'GET', '/api/projects')).statusCode).toBe(401);
   });
 
   it('users cannot delete tokens of other users', async () => {

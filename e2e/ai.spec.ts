@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { canvas, createProject, registerUser } from './helpers';
 
-const SHOTS = process.env.WV_SCREENSHOTS;
+const SHOTS = process.env.SDL_SCREENSHOTS;
 
 /** Creates an API token on the settings page (in the AI section) and returns it. */
 async function createToken(page: Page, name: string, readOnly = false, goto = true): Promise<string> {
@@ -11,7 +11,7 @@ async function createToken(page: Page, name: string, readOnly = false, goto = tr
   if (readOnly) await page.getByRole('switch', { name: 'Read-only' }).click();
   await page.getByRole('button', { name: 'Create token' }).click();
   await expect(page.getByText(`Token "${name}" created`)).toBeVisible();
-  return (await page.locator('code', { hasText: /^wvt_[\w-]{43}$/ }).textContent())!.trim();
+  return (await page.locator('code', { hasText: /^sdlt_[\w-]{43}$/ }).textContent())!.trim();
 }
 
 /** Clicks `button` and returns the name and contents of the file it downloads. */
@@ -36,22 +36,22 @@ test('settings: a token first, then commands and downloads that contain it', asy
   const token = await createToken(page, 'claude', false, false);
   await expect(tokens.getByText('claude').locator('..').getByText('read-only')).toHaveCount(0);
   await expect(section).toContainText('/api/mcp');
-  await expect(section.locator('pre').first()).toContainText(`claude mcp add --transport http webvensim`);
+  await expect(section.locator('pre').first()).toContainText(`claude mcp add --transport http sysdynlab`);
   await expect(section.locator('pre').first()).toContainText(token);
   await section.getByRole('tab', { name: 'Claude Desktop' }).click();
   await expect(section.locator('pre').first()).toContainText('mcp-remote');
   const desktop = await download(page, section.getByRole('button', { name: 'Download claude_desktop_config.json' }));
   expect(desktop.name).toBe('claude_desktop_config.json');
-  expect(JSON.parse(desktop.data.toString()).mcpServers.webvensim.env.WEBVENSIM_AUTH).toBe(`Bearer ${token}`);
+  expect(JSON.parse(desktop.data.toString()).mcpServers.sysdynlab.env.SYSDYNLAB_AUTH).toBe(`Bearer ${token}`);
   await section.getByRole('tab', { name: 'Cursor / VS Code' }).click();
   const cursor = await download(page, section.getByRole('button', { name: 'Download mcp.json' }).first());
-  expect(JSON.parse(cursor.data.toString()).mcpServers.webvensim.headers.Authorization).toBe(`Bearer ${token}`);
+  expect(JSON.parse(cursor.data.toString()).mcpServers.sysdynlab.headers.Authorization).toBe(`Bearer ${token}`);
   await section.getByRole('tab', { name: 'Skill' }).click();
   const zip = await download(page, section.getByRole('button', { name: /Download skill with token/ }));
-  expect(zip.name).toBe('webvensim-skill.zip');
+  expect(zip.name).toBe('sysdynlab-skill.zip');
   expect(zip.data.subarray(0, 2).toString()).toBe('PK');
   await section.getByRole('tab', { name: 'Python' }).click();
-  const py = await download(page, section.getByRole('button', { name: /Download webvensim.py with token/ }));
+  const py = await download(page, section.getByRole('button', { name: /Download sysdynlab.py with token/ }));
   expect(py.data.toString()).toContain(`DEFAULT_TOKEN = "${token}"`);
   if (SHOTS) {
     await section.getByRole('tab', { name: 'Claude Code' }).click();
@@ -204,7 +204,7 @@ test.describe(() => {
             create: true,
             cells: [
               { type: 'markdown', source: '# Written by an assistant' },
-              { source: 'df = wv.simulate()\nprint("rows:", len(df) > 10)\ndf.iloc[:, :2].plot(figsize=(5, 3));' },
+              { source: 'df = sdl.simulate()\nprint("rows:", len(df) > 10)\ndf.iloc[:, :2].plot(figsize=(5, 3));' },
             ],
             run: true,
             timeoutSeconds: 240,
@@ -239,7 +239,7 @@ test.describe(() => {
     const cells = nb.getByTestId('nb-cell');
     await nb.getByTestId('insert-code').last().click();
     const index = (await cells.count()) - 1;
-    await page.keyboard.type('wv.add_stock("Tank", 100, units="liter")\nwv.add_flow("drain", "Tank / 5", source="Tank", units="liter/Month")');
+    await page.keyboard.type('sdl.add_stock("Tank", 100, units="liter")\nsdl.add_flow("drain", "Tank / 5", source="Tank", units="liter/Month")');
     // (Shift+Enter on the last cell adds an empty one below)
     await page.keyboard.press('Shift+Enter');
     await expect(cells.nth(index).getByTestId('cell-outputs')).toContainText('Applied 1 operation - model OK', { timeout: 120_000 });

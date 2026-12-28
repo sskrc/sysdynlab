@@ -1,18 +1,18 @@
-# Extending WebVensim / 拡張ガイド
+# Extending SysDynLab / 拡張ガイド
 
-WebVensim is built from small packages with explicit extension points.
+SysDynLab is built from small packages with explicit extension points.
 日本語の要約は各節の末尾にあります。
 
 ## 1. New equation functions (engine)
 
-Functions are registered with `registerFunction` from `@webvensim/engine`. Because
+Functions are registered with `registerFunction` from `@sysdynlab/engine`. Because
 simulations run in a Web Worker, register them in
 `apps/web/src/plugins/engineExtensions.ts` — that module is imported by both the main
 thread (for autocomplete and the function reference) and the worker (for simulation).
 The server can register the same functions before calling `compile`.
 
 ```ts
-import { registerFunction } from '@webvensim/engine';
+import { registerFunction } from '@sysdynlab/engine';
 
 registerFunction({
   name: 'CLAMP',
@@ -42,7 +42,7 @@ registerFunction({
 
 ## 2. Importers, exporters and result panels (web)
 
-`apps/web/src/plugins/registry.ts` defines `WebVensimPlugin`:
+`apps/web/src/plugins/registry.ts` defines `SysDynLabPlugin`:
 
 ```ts
 import { registerPlugin } from '@/plugins';
@@ -120,7 +120,7 @@ them. Tokens act with the permissions of their owner, can be revoked at any time
 cannot create other tokens (that requires a browser session).
 
 ```bash
-TOKEN=wvt_...   # shown once when you create it
+TOKEN=sdlt_...   # shown once when you create it
 API=http://localhost:4000/api
 
 curl -H "Authorization: Bearer $TOKEN" $API/projects                      # your projects
@@ -180,18 +180,18 @@ token in them, e.g.:
 
 ```bash
 # Claude Code
-claude mcp add --transport http webvensim https://webvensim.example.org/api/mcp \
+claude mcp add --transport http sysdynlab https://sysdynlab.example.org/api/mcp \
   --header "Authorization: Bearer $TOKEN"
 ```
 
 ```jsonc
 // Cursor (~/.cursor/mcp.json) and most other clients
-{ "mcpServers": { "webvensim": { "url": "https://webvensim.example.org/api/mcp",
-                                 "headers": { "Authorization": "Bearer wvt_..." } } } }
+{ "mcpServers": { "sysdynlab": { "url": "https://sysdynlab.example.org/api/mcp",
+                                 "headers": { "Authorization": "Bearer sdlt_..." } } } }
 // Claude Desktop (claude_desktop_config.json; needs Node.js): via the mcp-remote bridge
-{ "mcpServers": { "webvensim": { "command": "npx",
-    "args": ["-y", "mcp-remote", "https://webvensim.example.org/api/mcp", "--header", "Authorization:${WEBVENSIM_AUTH}"],
-    "env": { "WEBVENSIM_AUTH": "Bearer wvt_..." } } } }
+{ "mcpServers": { "sysdynlab": { "command": "npx",
+    "args": ["-y", "mcp-remote", "https://sysdynlab.example.org/api/mcp", "--header", "Authorization:${SYSDYNLAB_AUTH}"],
+    "env": { "SYSDYNLAB_AUTH": "Bearer sdlt_..." } } } }
 ```
 
 Web apps such as claude.ai or ChatGPT only connect to MCP servers with OAuth sign-in, which is not implemented yet.
@@ -204,23 +204,23 @@ The tools live in `apps/server/src/mcp/tools.ts`; a new tool is one `server.tool
 `GET /api/integrations/skill.zip` is an Agent Skill (a folder with `SKILL.md`)
 for agents that run commands (unzip into `~/.claude/skills/` for Claude Code): `SKILL.md` with the workflow and
 modeling guide, `reference/operations.md` and `reference/functions.md` (generated from the code), and
-`scripts/webvensim.py`. That script — also at `GET /api/integrations/webvensim.py` — is a Python client without
+`scripts/sysdynlab.py`. That script — also at `GET /api/integrations/sysdynlab.py` — is a Python client without
 dependencies, usable as a command line tool and as a library. The `GET` downloads contain no token; `POST` with
-`{"token": "wvt_..."}` (browser session, one of your own tokens) writes it into the script (`DEFAULT_TOKEN`), so that
-it works without further setup — this is what the settings page downloads. `WEBVENSIM_TOKEN` / `--token` override it:
+`{"token": "sdlt_..."}` (browser session, one of your own tokens) writes it into the script (`DEFAULT_TOKEN`), so that
+it works without further setup — this is what the settings page downloads. `SYSDYNLAB_TOKEN` / `--token` override it:
 
 ```bash
-export WEBVENSIM_URL=https://webvensim.example.org WEBVENSIM_TOKEN=wvt_...
-python3 webvensim.py summary "My model"            # id, editor URL or exact name
-python3 webvensim.py edit "My model" ops.json --dry-run
-python3 webvensim.py simulate "My model" --set "birth rate=0.05" --vars Population --csv
+export SYSDYNLAB_URL=https://sysdynlab.example.org SYSDYNLAB_TOKEN=sdlt_...
+python3 sysdynlab.py summary "My model"            # id, editor URL or exact name
+python3 sysdynlab.py edit "My model" ops.json --dry-run
+python3 sysdynlab.py simulate "My model" --set "birth rate=0.05" --vars Population --csv
 ```
 
 ```python
-from webvensim import Client
-wv = Client()                                          # WEBVENSIM_URL / WEBVENSIM_TOKEN
-wv.edit("My model", [{"op": "updateVariable", "name": "birth rate", "equation": "0.04"}])
-df = wv.simulate_frame("My model")                     # pandas DataFrame
+from sysdynlab import Client
+sdl = Client()                                          # SYSDYNLAB_URL / SYSDYNLAB_TOKEN
+sdl.edit("My model", [{"op": "updateVariable", "name": "birth rate", "equation": "0.04"}])
+df = sdl.simulate_frame("My model")                     # pandas DataFrame
 ```
 
 ### Notebooks: writing and running cells
@@ -242,16 +242,16 @@ open window the run fails with `409 no_browser` (the message contains the editor
 
 MCP: `add_notebook_cells` (with `run: true`; a new notebook only with `create: true`), `run_notebook_cells`,
 `update_notebook_cell`, `read_notebook` (by default the notebook the user has open); plots come back as image
-content, so the assistant sees them. Script: `webvensim.py add-cell <project> <notebook> --file cell.py --run`
-(`--new` creates the notebook), `webvensim.py run <project> <notebook>` (plots are saved as PNG files); `.` as
-project or notebook means the one the user has open (`webvensim.py context` shows it).
+content, so the assistant sees them. Script: `sysdynlab.py add-cell <project> <notebook> --file cell.py --run`
+(`--new` creates the notebook), `sysdynlab.py run <project> <notebook>` (plots are saved as PNG files); `.` as
+project or notebook means the one the user has open (`sysdynlab.py context` shows it).
 The default wait is 60 s (the first run starts Python, which can take longer: raise `timeoutSeconds`, and
-the timeouts of a reverse proxy in front of WebVensim, for long runs).
+the timeouts of a reverse proxy in front of SysDynLab, for long runs).
 
-In a project's Python notebooks no token is needed: `import webvensim as wv` edits the open model directly —
-`wv.add_stock`, `wv.add_flow(name, equation, source=..., to=...)`, `wv.add_aux`, `wv.add_constant`, `wv.add_lookup`,
-`wv.set_equation`, `wv.update_variable`, `wv.rename_variable`, `wv.delete_variable`, `wv.add_link`, `wv.set_settings`,
-`wv.edit([...ops...])` and `wv.check()`. Each call is one undo step (Ctrl+Z) of the user who ran the cell.
+In a project's Python notebooks no token is needed: `import sysdynlab as sdl` edits the open model directly —
+`sdl.add_stock`, `sdl.add_flow(name, equation, source=..., to=...)`, `sdl.add_aux`, `sdl.add_constant`, `sdl.add_lookup`,
+`sdl.set_equation`, `sdl.update_variable`, `sdl.rename_variable`, `sdl.delete_variable`, `sdl.add_link`, `sdl.set_settings`,
+`sdl.edit([...ops...])` and `sdl.check()`. Each call is one undo step (Ctrl+Z) of the user who ran the cell.
 
 ### Adding an operation
 
@@ -265,8 +265,8 @@ In a project's Python notebooks no token is needed: `import webvensim as wv` edi
 > 「操作」のリストを送るとモデルを編集でき（変数名で指定、全件成功か全件失敗、図の配置と矢印は自動）、
 > 結果としてモデルの診断が返ります。AI アシスタントは `/api/mcp`（MCP サーバー）に接続でき、設定例は
 > 「アカウント設定 ▸ AI アシスタント・スクリプト連携」にあります。そこで先にトークンを作ると、コマンド・設定ファイル・
-> Agent Skill（`/api/integrations/skill.zip`）・依存なしの Python クライアント（`/api/integrations/webvensim.py`）が
-> そのトークン入りで表示・ダウンロードでき、追加の設定なしで使えます。ノートブックの `wv.add_stock()` や `wv.edit()` では
+> Agent Skill（`/api/integrations/skill.zip`）・依存なしの Python クライアント（`/api/integrations/sysdynlab.py`）が
+> そのトークン入りで表示・ダウンロードでき、追加の設定なしで使えます。ノートブックの `sdl.add_stock()` や `sdl.edit()` では
 > トークン不要で開いているモデルを直接編集できます（Ctrl+Z で元に戻せます）。AI やスクリプトからノートブックの
 > セルを追加・実行することもでき、実行はそのユーザーがプロジェクトを開いているブラウザで行われ、出力とグラフが返ります。
 

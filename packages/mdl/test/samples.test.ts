@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { canonicalName, type FlowElement } from '@webvensim/model';
+import { canonicalName, type FlowElement } from '@sysdynlab/model';
 import { SAMPLE_MODELS, parseMdl } from '../src';
 
 const dir = fileURLToPath(new URL('../samples/', import.meta.url));

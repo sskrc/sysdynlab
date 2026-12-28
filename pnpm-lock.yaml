@@ -38,16 +38,16 @@ importers:
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2
-      '@webvensim/edit':
+      '@sysdynlab/edit':
         specifier: workspace:*
         version: link:../../packages/edit
-      '@webvensim/engine':
+      '@sysdynlab/engine':
         specifier: workspace:*
         version: link:../../packages/engine
-      '@webvensim/mdl':
+      '@sysdynlab/mdl':
         specifier: workspace:*
         version: link:../../packages/mdl
-      '@webvensim/model':
+      '@sysdynlab/model':
         specifier: workspace:*
         version: link:../../packages/model
       drizzle-orm:
@@ -153,21 +153,21 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.4.1
         version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@sysdynlab/edit':
+        specifier: workspace:*
+        version: link:../../packages/edit
+      '@sysdynlab/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@sysdynlab/mdl':
+        specifier: workspace:*
+        version: link:../../packages/mdl
+      '@sysdynlab/model':
+        specifier: workspace:*
+        version: link:../../packages/model
       '@tanstack/react-query':
         specifier: ^5.104.2
         version: 5.104.2(react@19.3.0)
-      '@webvensim/edit':
-        specifier: workspace:*
-        version: link:../../packages/edit
-      '@webvensim/engine':
-        specifier: workspace:*
-        version: link:../../packages/engine
-      '@webvensim/mdl':
-        specifier: workspace:*
-        version: link:../../packages/mdl
-      '@webvensim/model':
-        specifier: workspace:*
-        version: link:../../packages/model
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -241,10 +241,10 @@ importers:
 
   packages/edit:
     dependencies:
-      '@webvensim/engine':
+      '@sysdynlab/engine':
         specifier: workspace:*
         version: link:../engine
-      '@webvensim/model':
+      '@sysdynlab/model':
         specifier: workspace:*
         version: link:../model
       yjs:
@@ -256,17 +256,17 @@ importers:
 
   packages/engine:
     dependencies:
-      '@webvensim/model':
+      '@sysdynlab/model':
         specifier: workspace:*
         version: link:../model
 
   packages/mdl:
     dependencies:
-      '@webvensim/model':
+      '@sysdynlab/model':
         specifier: workspace:*
         version: link:../model
     devDependencies:
-      '@webvensim/engine':
+      '@sysdynlab/engine':
         specifier: workspace:*
         version: link:../engine
 

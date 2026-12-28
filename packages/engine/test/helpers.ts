@@ -1,4 +1,4 @@
-import { createEmptyModel, type Dimension, type Model, type Variable } from '@webvensim/model';
+import { createEmptyModel, type Dimension, type Model, type Variable } from '@sysdynlab/model';
 import { compile, type Program } from '../src';
 
 export function model(

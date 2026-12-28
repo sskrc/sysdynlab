@@ -1,5 +1,5 @@
 /**
- * Placement of the SyntheSim sliders next to constants, so that sliders never
+ * Placement of the Live Tuning sliders next to constants, so that sliders never
  * overlap each other and cover as little of the diagram as possible.
  * Everything is in diagram coordinates.
  */

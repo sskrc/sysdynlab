@@ -1,4 +1,4 @@
-import type { LookupTable, Variable, VariableKind, SimSettings } from '@webvensim/model';
+import type { LookupTable, Variable, VariableKind, SimSettings } from '@sysdynlab/model';
 import type { Expr } from '../parser/ast';
 import type { DimInfo } from './dimensions';
 import type { Diagnostic } from '../diagnostics';

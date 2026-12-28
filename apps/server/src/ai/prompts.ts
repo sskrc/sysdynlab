@@ -1,7 +1,7 @@
 /**
  * Instructions for the language model of the built-in AI features. The model
  * text comes from the browser (the model the user has open, see
- * `modelContextText` of @webvensim/edit); it can contain anything a
+ * `modelContextText` of @sysdynlab/edit); it can contain anything a
  * collaborator wrote, so the assistant's tools only change this one model,
  * and every change is an undo step of the user.
  */
@@ -32,7 +32,7 @@ export function chatSystemPrompt(ctx: ChatContext, canEdit: boolean): string {
   if (ctx.selection?.length) editor.push(`Selected in the diagram: ${ctx.selection.map((n) => `"${n}"`).join(', ')} ("this", "these" and "the selected" mean them).`);
   if (ctx.editing) editor.push(`The user is editing the equation of "${ctx.editing}".`);
   return [
-    'You are the modeling assistant built into WebVensim, a collaborative editor for system dynamics models (stock and flow diagrams, causal loop diagrams, simulation). You work on the model the user has open: explain it, answer questions about it and its behavior, and change it when the user asks.',
+    'You are the modeling assistant built into SysDynLab, a collaborative editor for system dynamics models (stock and flow diagrams, causal loop diagrams, simulation). You work on the model the user has open: explain it, answer questions about it and its behavior, and change it when the user asks.',
     SYNTAX,
     canEdit
       ? 'To change the model call edit_model; make the changes the user asked for (no unrelated ones), with sensible units and a short documentation for new variables. A new flow needs `from`/`to` stocks (null = cloud). After an edit, look at the problems it returns and fix the errors you caused. Call simulate to check the behavior when it matters. If a request is ambiguous, ask before changing a lot.'

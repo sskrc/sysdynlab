@@ -1,4 +1,4 @@
-import type { SimSettings } from '@webvensim/model';
+import type { SimSettings } from '@sysdynlab/model';
 import { normalizeKey } from './compiler/program';
 import type { Program, SimResult } from './compiler/types';
 

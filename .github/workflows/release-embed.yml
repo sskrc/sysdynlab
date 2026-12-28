@@ -1,5 +1,5 @@
 # A tag `v*` publishes the embedded editor (docs/EMBEDDING.md) as a release asset:
-# webvensim-embed.tar.gz, the files of `pnpm build:embed` with webvensim-embed.json
+# sysdynlab-embed.tar.gz, the files of `pnpm build:embed` with sysdynlab-embed.json
 # (protocol, version, commit) at the top. Applications that embed the editor pin the
 # release's tag and the archive's sha256; nothing of theirs reaches back to this repository
 # at run time.
@@ -17,9 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
+      - uses: pnpm/action-setup@v4 # the version is packageManager in package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22

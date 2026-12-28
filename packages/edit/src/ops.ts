@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * Editing operations: the vocabulary shared by the REST API
  * (`POST /api/projects/:id/edit`), the MCP server (tool `edit_model`) and the
- * notebooks' Python module (`webvensim.edit`). Variables are addressed by
+ * notebooks' Python module (`sysdynlab.edit`). Variables are addressed by
  * name (case, spaces and underscores do not matter), so a script or an AI
  * never needs to know internal ids.
  *
@@ -36,7 +36,7 @@ const lookupSchema = z.strictObject({
 
 const sliderRange = z
   .strictObject({ min: z.number().optional(), max: z.number().optional(), step: z.number().positive().optional() })
-  .describe('Slider range of a constant (SyntheSim, sensitivity analysis).');
+  .describe('Slider range of a constant (Live Tuning, sensitivity analysis).');
 
 const elementEquation = z.strictObject({
   subscripts: z.array(z.string().trim().min(1)).min(1).describe('Subscript elements of this definition, e.g. ["north"]'),
@@ -93,7 +93,7 @@ export const opSchemas = {
       from: flowEnd.optional().describe('flow only: the stock the flow drains (null/omitted = a cloud).'),
       to: flowEnd.optional().describe('flow only: the stock the flow fills (null/omitted = a cloud).'),
       view: viewRef.optional(),
-      x: coord.optional().describe('Position in the diagram (pixels). Omit to let WebVensim place the variable next to related ones.'),
+      x: coord.optional().describe('Position in the diagram (pixels). Omit to let SysDynLab place the variable next to related ones.'),
       y: coord.optional(),
       shape: z.enum(['none', 'circle', 'box', 'diamond']).optional().describe('aux only: outline drawn around the name.'),
     })

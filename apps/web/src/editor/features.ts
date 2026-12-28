@@ -1,11 +1,11 @@
 /**
- * What the editor shows besides the model itself. The WebVensim app has everything; an editor
+ * What the editor shows besides the model itself. The SysDynLab app has everything; an editor
  * embedded in another application (`src/embed`) has a file, not a project, and leaves the
  * accounts, sharing, history and language/theme to that application.
  */
 export interface EditorFeatures {
   /**
-   * The project lives on a WebVensim server: the link back to the projects, renaming the
+   * The project lives on a SysDynLab server: the link back to the projects, renaming the
    * project, sharing, the version history, the connection state, the other people's
    * avatars and the user menu.
    */

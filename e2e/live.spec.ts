@@ -5,10 +5,10 @@ import { createProject, newUserPage } from './helpers';
 async function apiCall(page: Page, method: string, url: string, body?: unknown) {
   return page.evaluate(
     async ({ method, url, body }) => {
-      const proof = decodeURIComponent(/(?:^|;\s*)wv_csrf=([^;]*)/.exec(document.cookie)?.[1] ?? '');
+      const proof = decodeURIComponent(/(?:^|;\s*)sdl_csrf=([^;]*)/.exec(document.cookie)?.[1] ?? '');
       const res = await fetch(url, {
         method,
-        headers: { 'x-wv-csrf': proof, ...(body ? { 'content-type': 'application/json' } : {}) },
+        headers: { 'x-sdl-csrf': proof, ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
       return { status: res.status, json: await res.json().catch(() => null) };
@@ -50,7 +50,7 @@ test('a project shared with you appears in your list right away', async ({ brows
   await bob.ctx.close();
 });
 
-test('SyntheSim slider values are shared with collaborators', async ({ browser }) => {
+test('Live Tuning slider values are shared with collaborators', async ({ browser }) => {
   const alice = await newUserPage(browser, 'Alice');
   const bob = await newUserPage(browser, 'Bob');
   const carol = await newUserPage(browser, 'Carol');
@@ -91,7 +91,7 @@ test('SyntheSim slider values are shared with collaborators', async ({ browser }
   await expect(carolThumb).toHaveAttribute('data-disabled', '');
 
   // Bob turns sharing off: his values become his own
-  await bob.page.getByRole('tab', { name: 'SyntheSim' }).click();
+  await bob.page.getByRole('tab', { name: 'Live Tuning' }).click();
   await bob.page.getByText('Share with collaborators').click();
   await expect(bob.page.getByText('Your slider values are your own')).toBeVisible();
   await bobThumb.focus();

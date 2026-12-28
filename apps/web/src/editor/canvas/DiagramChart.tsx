@@ -1,8 +1,8 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { canonicalName, type GraphElement, type Variable } from '@webvensim/model';
-import { normalizeKey } from '@webvensim/engine';
+import { canonicalName, type GraphElement, type Variable } from '@sysdynlab/model';
+import { normalizeKey } from '@sysdynlab/engine';
 import { formatNumber, SERIES_COLORS } from '@/lib/utils';
 import { useModel } from '../session/hooks';
 import { useSim, visibleRuns, type Run } from '../sim/simStore';

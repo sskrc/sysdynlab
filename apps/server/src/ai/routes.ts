@@ -1,5 +1,5 @@
 import type { OutgoingHttpHeaders } from 'node:http';
-import { assistantTools } from '@webvensim/edit/assistant';
+import { assistantTools } from '@sysdynlab/edit/assistant';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/sessions';

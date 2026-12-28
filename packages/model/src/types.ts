@@ -1,5 +1,5 @@
 /**
- * WebVensim model schema.
+ * SysDynLab model schema.
  *
  * This is the single source of truth shared by the editor (apps/web), the
  * collaboration/persistence server (apps/server), the simulation engine
@@ -72,7 +72,7 @@ export interface Variable {
   units?: string;
   /** Documentation / comment */
   doc?: string;
-  /** Slider range for SyntheSim / sensitivity (Vensim `[min,max,step]` in units). */
+  /** Slider range for Live Tuning / sensitivity (Vensim `[min,max,step]` in units). */
   range?: { min?: number; max?: number; step?: number };
   /** Stock only: prevent the stock from becoming negative (outflows are limited). */
   nonNegative?: boolean;

@@ -1,4 +1,4 @@
-import type { NotebookOutput } from '@webvensim/model';
+import type { NotebookOutput } from '@sysdynlab/model';
 import type { KernelOutput } from './kernel/protocol';
 
 /** Outputs of a cell while it runs (mirrors what Jupyter front-ends do with kernel messages). */

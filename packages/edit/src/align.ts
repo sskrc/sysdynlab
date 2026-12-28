@@ -5,7 +5,7 @@ import {
   type EntityCollection,
   type Model,
   type SketchElement,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 
 /**
  * Gives the entities of `incoming` the ids of the same entities in `reference`.

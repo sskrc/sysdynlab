@@ -83,7 +83,7 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
 );
 
-/** Personal API tokens for scripts (`Authorization: Bearer wvt_...`). */
+/** Personal API tokens for scripts (`Authorization: Bearer sdlt_...`). */
 export const apiTokens = pgTable(
   'api_tokens',
   {

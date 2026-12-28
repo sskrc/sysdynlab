@@ -1,7 +1,7 @@
 import { ChartLine, Table2, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { canonicalName, type GraphElement } from '@webvensim/model';
+import { canonicalName, type GraphElement } from '@sysdynlab/model';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { SegmentedControl, Switch } from '@/components/ui/misc';

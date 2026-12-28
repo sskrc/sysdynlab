@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { capModelText, cleanSuggestion } from '../src/ai/prompts';
 import { fitConversation } from '../src/ai/routes';
 import { chatEvents, type ChatMessage } from '../src/ai/router';
@@ -8,7 +8,7 @@ import { as, createTestApp, proofHeaders, registerUser, testConfig, type TestUse
 import { startFakeRouter, type FakeRouter } from './fakeAiRouter';
 
 let router: FakeRouter;
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let alice: TestUser;
 let bob: TestUser;
 let carol: TestUser;
@@ -240,7 +240,7 @@ describe('assistant', () => {
       const ctl = new AbortController();
       const res = await fetch(`http://127.0.0.1:${addr.port}/api/ai/chat`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', cookie: `wv_session=${alice.cookie}`, ...proofHeaders(alice.cookie) },
+        headers: { 'content-type': 'application/json', cookie: `sdl_session=${alice.cookie}`, ...proofHeaders(alice.cookie) },
         body: JSON.stringify({ projectId, messages: [{ role: 'user', content: 'long' }], context }),
         signal: ctl.signal,
       });

@@ -9,7 +9,7 @@ import { useUI, type RightTab } from '../state/uiStore';
 import { InspectPanel } from './InspectPanel';
 import { ModelPanel } from './ModelPanel';
 import { AnalysisPanel } from '../analysis/AnalysisPanel';
-import { SynthesimPanel } from './SynthesimPanel';
+import { LiveTuningPanel } from './LiveTuningPanel';
 
 const AiPanel = lazy(() => import('../ai/AiPanel'));
 
@@ -42,9 +42,9 @@ export function RightPanel() {
           <Activity />
           {t('panels.analysis')}
         </TabsTrigger>
-        <TabsTrigger value="synthesim">
+        <TabsTrigger value="liveTuning">
           <SlidersHorizontal />
-          {t('panels.synthesim')}
+          {t('panels.liveTuning')}
         </TabsTrigger>
         {ai && (
           <TabsTrigger value="ai" data-testid="ai-tab">
@@ -63,8 +63,8 @@ export function RightPanel() {
         <TabsContent value="analysis" className="h-full">
           <AnalysisPanel />
         </TabsContent>
-        <TabsContent value="synthesim" className="p-4">
-          <SynthesimPanel />
+        <TabsContent value="liveTuning" className="p-4">
+          <LiveTuningPanel />
         </TabsContent>
         {ai && aiSeen && (
           <TabsContent value="ai" className="h-full data-[state=inactive]:hidden" forceMount>

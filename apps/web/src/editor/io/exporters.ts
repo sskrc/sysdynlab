@@ -1,5 +1,5 @@
-import type { Model } from '@webvensim/model';
-import { writeMdl } from '@webvensim/mdl';
+import type { Model } from '@sysdynlab/model';
+import { writeMdl } from '@sysdynlab/mdl';
 import { downloadBlob, downloadText, safeFilename } from '@/lib/utils';
 import { canvasCommands } from '../canvas/commands';
 import { useSim, visibleRuns } from '../sim/simStore';

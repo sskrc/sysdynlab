@@ -1,37 +1,37 @@
 /**
- * `webvensim.py`: a dependency-free Python client of the REST API, usable as a
- * library (`from webvensim import Client`) and as a command line tool. It is
+ * `sysdynlab.py`: a dependency-free Python client of the REST API, usable as a
+ * library (`from sysdynlab import Client`) and as a command line tool. It is
  * part of the Agent Skill (./skill.ts) and can be downloaded on its own.
- * `__WEBVENSIM_URL__` is replaced with the server's public URL and
- * `__WEBVENSIM_TOKEN__` with the user's API token (or nothing).
+ * `__SYSDYNLAB_URL__` is replaced with the server's public URL and
+ * `__SYSDYNLAB_TOKEN__` with the user's API token (or nothing).
  */
 export const PYTHON_CLIENT = String.raw`#!/usr/bin/env python3
 """
-WebVensim API client - Python 3.8+, standard library only.
+SysDynLab API client - Python 3.8+, standard library only.
 
 Library:
-    from webvensim import Client
-    wv = Client()                                   # WEBVENSIM_URL / WEBVENSIM_TOKEN
-    pid = wv.create_project("Bathtub")["id"]
-    wv.edit(pid, [
+    from sysdynlab import Client
+    sdl = Client()                                   # SYSDYNLAB_URL / SYSDYNLAB_TOKEN
+    pid = sdl.create_project("Bathtub")["id"]
+    sdl.edit(pid, [
         {"op": "addVariable", "name": "Water", "kind": "stock", "initial": "50"},
         {"op": "addVariable", "name": "outflow", "from": "Water", "equation": "Water / 4"},
     ])
-    run = wv.simulate(pid)                          # {"time": [...], "series": {...}}
+    run = sdl.simulate(pid)                          # {"time": [...], "series": {...}}
 
-Command line (python3 webvensim.py --help):
+Command line (python3 sysdynlab.py --help):
     context | projects | create | summary | model | edit | simulate | export | import | snapshots | snapshot | restore
     notebooks | notebook | add-cell | set-cell | run
 
-A project given as "." is the one the user has open in WebVensim (see context), a
+A project given as "." is the one the user has open in SysDynLab (see context), a
 notebook given as "." the notebook they have open there.
 
-Notebook cells run in the browser of the user (where WebVensim runs Python), so for
+Notebook cells run in the browser of the user (where SysDynLab runs Python), so for
 add-cell --run / run the project must be open there with the same account.
 
-The API token comes from --token, the WEBVENSIM_TOKEN environment variable, the
+The API token comes from --token, the SYSDYNLAB_TOKEN environment variable, the
 token this file was downloaded with (DEFAULT_TOKEN; keep the file private then),
-or the file ~/.config/webvensim/token. Create tokens in WebVensim under
+or the file ~/.config/sysdynlab/token. Create tokens in SysDynLab under
 Account settings > AI assistants & scripts.
 """
 
@@ -46,16 +46,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-DEFAULT_URL = "__WEBVENSIM_URL__"
-DEFAULT_TOKEN = "__WEBVENSIM_TOKEN__"
-TOKEN_FILE = os.path.join(os.path.expanduser("~"), ".config", "webvensim", "token")
+DEFAULT_URL = "__SYSDYNLAB_URL__"
+DEFAULT_TOKEN = "__SYSDYNLAB_TOKEN__"
+TOKEN_FILE = os.path.join(os.path.expanduser("~"), ".config", "sysdynlab", "token")
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
-__all__ = ["Client", "WebVensimError"]
+__all__ = ["Client", "SysDynLabError"]
 
 
-class WebVensimError(Exception):
-    """An API request failed: status is the HTTP status, code WebVensim's error code."""
+class SysDynLabError(Exception):
+    """An API request failed: status is the HTTP status, code SysDynLab's error code."""
 
     def __init__(self, message, status=None, code=None, body=None):
         super().__init__(message)
@@ -74,12 +74,12 @@ def _read_token_file():
 
 class Client:
     def __init__(self, url=None, token=None, timeout=120):
-        self.url = (url or os.environ.get("WEBVENSIM_URL") or DEFAULT_URL).rstrip("/")
-        self.token = token or os.environ.get("WEBVENSIM_TOKEN") or DEFAULT_TOKEN or _read_token_file()
+        self.url = (url or os.environ.get("SYSDYNLAB_URL") or DEFAULT_URL).rstrip("/")
+        self.token = token or os.environ.get("SYSDYNLAB_TOKEN") or DEFAULT_TOKEN or _read_token_file()
         self.timeout = timeout
         if not self.token:
-            raise WebVensimError(
-                "No API token. Create one in WebVensim (Account settings > AI assistants & scripts) and set WEBVENSIM_TOKEN "
+            raise SysDynLabError(
+                "No API token. Create one in SysDynLab (Account settings > AI assistants & scripts) and set SYSDYNLAB_TOKEN "
                 "or write it to " + TOKEN_FILE
             )
 
@@ -113,9 +113,9 @@ class Client:
                     for d in err["diagnostics"]
                     if d.get("severity") == "error"
                 )
-            raise WebVensimError(message, e.code, info.get("code"), err) from None
+            raise SysDynLabError(message, e.code, info.get("code"), err) from None
         except urllib.error.URLError as e:
-            raise WebVensimError("Cannot reach " + self.url + ": " + str(e.reason)) from None
+            raise SysDynLabError("Cannot reach " + self.url + ": " + str(e.reason)) from None
         if raw:
             return payload
         return json.loads(payload) if payload else None
@@ -128,7 +128,7 @@ class Client:
 
     def editors(self):
         """
-        What the user has open in WebVensim, most recently used window first: [{"project", "shows",
+        What the user has open in SysDynLab, most recently used window first: [{"project", "shows",
         "view", "notebook", "selected", "editing", "lastActive"}] (empty when nothing is open).
         """
         return self.request("GET", "/api/users/me/editors")["editors"]
@@ -139,22 +139,22 @@ class Client:
         return editors[0] if editors else None
 
     def project_id(self, project):
-        """Id of a project given by id, editor URL, exact name, or "." (the project open in WebVensim)."""
+        """Id of a project given by id, editor URL, exact name, or "." (the project open in SysDynLab)."""
         if isinstance(project, dict):
             return project["id"]
         if str(project).strip() == ".":
             cur = self.current()
             if not cur:
-                raise WebVensimError("The user has no project open in WebVensim; give the project (id, URL or name)")
+                raise SysDynLabError("The user has no project open in SysDynLab; give the project (id, URL or name)")
             return cur["project"]["id"]
         m = _UUID.search(str(project))
         if m:
             return m.group(0).lower()
         matches = [p for p in self.projects() if p["name"].strip().lower() == str(project).strip().lower()]
         if not matches:
-            raise WebVensimError("No project named %r" % project)
+            raise SysDynLabError("No project named %r" % project)
         if len(matches) > 1:
-            raise WebVensimError("Several projects are named %r: %s" % (project, ", ".join(p["id"] for p in matches)))
+            raise SysDynLabError("Several projects are named %r: %s" % (project, ", ".join(p["id"] for p in matches)))
         return matches[0]["id"]
 
     def url_of(self, project):
@@ -182,7 +182,7 @@ class Client:
     def edit(self, project, ops, dry_run=False, links=None):
         """
         Applies editing operations (all or none). Returns {changed, results, warnings, diagnosis}.
-        Raises WebVensimError naming the operation when one is invalid.
+        Raises SysDynLabError naming the operation when one is invalid.
         """
         body = {"ops": list(ops), "dryRun": bool(dry_run)}
         if links:
@@ -236,7 +236,7 @@ class Client:
         if str(notebook).strip() == ".":
             open_nb = [e["notebook"] for e in self.editors() if e["project"]["id"] == pid and e.get("notebook")]
             if not open_nb:
-                raise WebVensimError("The user has no notebook of this project open; give the notebook (id or name)")
+                raise SysDynLabError("The user has no notebook of this project open; give the notebook (id or name)")
             notebook = open_nb[0]["id"]
         return "/api/projects/%s/notebooks/%s" % (pid, urllib.parse.quote(str(notebook), safe=""))
 
@@ -332,11 +332,11 @@ def _print_run(res, images_dir):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="webvensim.py", description="WebVensim command line client")
-    p.add_argument("--url", help="WebVensim URL (default: $WEBVENSIM_URL or " + DEFAULT_URL + ")")
-    p.add_argument("--token", help="API token (default: $WEBVENSIM_TOKEN, the token in this file, or " + TOKEN_FILE + ")")
+    p = argparse.ArgumentParser(prog="sysdynlab.py", description="SysDynLab command line client")
+    p.add_argument("--url", help="SysDynLab URL (default: $SYSDYNLAB_URL or " + DEFAULT_URL + ")")
+    p.add_argument("--token", help="API token (default: $SYSDYNLAB_TOKEN, the token in this file, or " + TOKEN_FILE + ")")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("context", help="what the user has open in WebVensim (project, view or notebook, selection)")
+    sub.add_parser("context", help="what the user has open in SysDynLab (project, view or notebook, selection)")
     sub.add_parser("projects", help="list projects")
     c = sub.add_parser("create", help="create a project")
     c.add_argument("name")
@@ -344,7 +344,7 @@ def main(argv=None):
     c.add_argument("--mdl", help="import this Vensim .mdl file")
     for name, helptext in (("summary", "variables, settings and problems"), ("model", "complete model JSON")):
         s = sub.add_parser(name, help=helptext)
-        s.add_argument("project", help="id, URL, exact name, or . for the project open in WebVensim")
+        s.add_argument("project", help="id, URL, exact name, or . for the project open in SysDynLab")
     e = sub.add_parser("edit", help="apply editing operations (JSON list, file, or - for stdin)")
     e.add_argument("project")
     e.add_argument("ops")
@@ -376,7 +376,7 @@ def main(argv=None):
     s.add_argument("project")
     s.add_argument("notebook", help="notebook id or name")
     s.add_argument("--json", action="store_true")
-    images_help = "where plots are saved (default: ./webvensim-images)"
+    images_help = "where plots are saved (default: ./sysdynlab-images)"
     s = sub.add_parser("add-cell", help="add a cell (to a new notebook only with --new); --run runs it in the user's browser")
     s.add_argument("project")
     s.add_argument("notebook")
@@ -387,7 +387,7 @@ def main(argv=None):
     s.add_argument("--new", action="store_true", help="create the notebook if there is none of that name")
     s.add_argument("--run", action="store_true")
     s.add_argument("--timeout", type=int, help="seconds to wait for the outputs (default 60)")
-    s.add_argument("--images", default="webvensim-images", help=images_help)
+    s.add_argument("--images", default="sysdynlab-images", help=images_help)
     s = sub.add_parser("set-cell", help="replace the source of a cell")
     s.add_argument("project")
     s.add_argument("notebook")
@@ -399,41 +399,41 @@ def main(argv=None):
     s.add_argument("notebook")
     s.add_argument("--cells", help="comma separated cell ids (default: all code cells)")
     s.add_argument("--timeout", type=int, help="seconds to wait for the outputs (default 60)")
-    s.add_argument("--images", default="webvensim-images", help=images_help)
+    s.add_argument("--images", default="sysdynlab-images", help=images_help)
     args = p.parse_args(argv)
 
     try:
-        wv = Client(args.url, args.token)
+        sdl = Client(args.url, args.token)
         if args.cmd == "context":
-            editors = wv.editors()
+            editors = sdl.editors()
             if editors:
                 _print_json({"current": editors[0], "others": editors[1:]})
             else:
-                _print_json({"current": None, "message": "The user has no project open in WebVensim."})
+                _print_json({"current": None, "message": "The user has no project open in SysDynLab."})
         elif args.cmd == "projects":
-            for pr in wv.projects():
+            for pr in sdl.projects():
                 print("%s  %-8s %s" % (pr["id"], pr["role"], pr["name"]))
         elif args.cmd == "create":
             mdl = open(args.mdl, encoding="utf-8", errors="replace").read() if args.mdl else None
-            pr = wv.create_project(args.name, args.description, mdl=mdl)
+            pr = sdl.create_project(args.name, args.description, mdl=mdl)
             print(pr["id"])
-            print(wv.url + "/p/" + pr["id"])
+            print(sdl.url + "/p/" + pr["id"])
         elif args.cmd == "summary":
-            _print_json(wv.summary(args.project))
+            _print_json(sdl.summary(args.project))
         elif args.cmd == "model":
-            _print_json(wv.model(args.project))
+            _print_json(sdl.model(args.project))
         elif args.cmd == "edit":
-            _print_json(wv.edit(args.project, _read_ops(args.ops), dry_run=args.dry_run, links=args.links))
+            _print_json(sdl.edit(args.project, _read_ops(args.ops), dry_run=args.dry_run, links=args.links))
         elif args.cmd == "simulate":
             overrides = {}
             for item in args.set:
                 if "=" not in item:
-                    raise WebVensimError("--set expects NAME=VALUE, got " + item)
+                    raise SysDynLabError("--set expects NAME=VALUE, got " + item)
                 k, v = item.split("=", 1)
                 overrides[k.strip()] = _parse_value(v)
             variables = [v.strip() for v in args.vars.split(",")] if args.vars else None
             settings = {"finalTime": args.final_time} if args.final_time is not None else None
-            res = wv.simulate(args.project, overrides=overrides, settings=settings, variables=variables)
+            res = sdl.simulate(args.project, overrides=overrides, settings=settings, variables=variables)
             if args.csv:
                 w = csv.writer(sys.stdout, lineterminator="\n")
                 keys = list(res["series"])
@@ -443,27 +443,27 @@ def main(argv=None):
             else:
                 _print_json(res)
         elif args.cmd == "export":
-            text = wv.export_mdl(args.project)
+            text = sdl.export_mdl(args.project)
             if args.output:
                 with open(args.output, "w", encoding="utf-8") as f:
                     f.write(text)
             else:
                 sys.stdout.write(text)
         elif args.cmd == "import":
-            _print_json(wv.replace_model(args.project, mdl=open(args.mdl_file, encoding="utf-8", errors="replace").read()))
+            _print_json(sdl.replace_model(args.project, mdl=open(args.mdl_file, encoding="utf-8", errors="replace").read()))
         elif args.cmd == "snapshots":
-            for s in wv.snapshots(args.project):
+            for s in sdl.snapshots(args.project):
                 print("%s  %s  %s" % (s["id"], s["createdAt"], s["label"]))
         elif args.cmd == "snapshot":
-            print(wv.create_snapshot(args.project, args.label)["id"])
+            print(sdl.create_snapshot(args.project, args.label)["id"])
         elif args.cmd == "restore":
-            wv.restore_snapshot(args.project, args.snapshot_id)
+            sdl.restore_snapshot(args.project, args.snapshot_id)
             print("restored")
         elif args.cmd == "notebooks":
-            for nb in wv.notebooks(args.project):
+            for nb in sdl.notebooks(args.project):
                 print("%s  %3d cells  %s" % (nb["id"], nb["cells"], nb["name"]))
         elif args.cmd == "notebook":
-            nb = wv.notebook(args.project, args.notebook)
+            nb = sdl.notebook(args.project, args.notebook)
             if args.json:
                 _print_json(nb)
             else:
@@ -476,20 +476,20 @@ def main(argv=None):
                         print(">>> output:\n" + cell["output"].rstrip("\n"))
         elif args.cmd == "add-cell":
             cell = {"type": "markdown" if args.markdown else "code", "source": _read_code(args.code, args.file)}
-            res = wv.add_cells(args.project, args.notebook, [cell], after=args.after, run=args.run, timeout=args.timeout, create=args.new)
+            res = sdl.add_cells(args.project, args.notebook, [cell], after=args.after, run=args.run, timeout=args.timeout, create=args.new)
             print("cell %s added to notebook %s%s" % (res["cellIds"][0], res["notebook"], " (new notebook)" if res.get("created") else ""))
             if res.get("run"):
                 _print_run(res["run"], args.images)
         elif args.cmd == "set-cell":
-            wv.update_cell(args.project, args.notebook, args.cell_id, _read_code(args.code, args.file))
+            sdl.update_cell(args.project, args.notebook, args.cell_id, _read_code(args.code, args.file))
             print("updated")
         elif args.cmd == "run":
             cells = [c.strip() for c in args.cells.split(",")] if args.cells else None
-            res = wv.run_cells(args.project, args.notebook, cells, timeout=args.timeout)
+            res = sdl.run_cells(args.project, args.notebook, cells, timeout=args.timeout)
             _print_run(res, args.images)
             if res.get("status") == "done" and not all(c.get("ok") for c in res.get("cells", []) if c.get("ran")):
                 return 2
-    except WebVensimError as e:
+    except SysDynLabError as e:
         print("error: " + str(e), file=sys.stderr)
         return 1
     return 0
@@ -501,5 +501,5 @@ if __name__ == "__main__":
 
 /** The client for this server; with `token`, that API token is written into it (DEFAULT_TOKEN). */
 export function pythonClient(publicUrl: string, token = ''): string {
-  return PYTHON_CLIENT.replace('__WEBVENSIM_URL__', publicUrl).replace('__WEBVENSIM_TOKEN__', token);
+  return PYTHON_CLIENT.replace('__SYSDYNLAB_URL__', publicUrl).replace('__SYSDYNLAB_TOKEN__', token);
 }

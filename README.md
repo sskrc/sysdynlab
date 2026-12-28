@@ -1,15 +1,19 @@
-# WebVensim
+# SysDynLab
 
-ブラウザで動く、共同編集できるシステムダイナミクス（SD）モデリングツールです。
-Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` ファイルをそのまま読み込めます。
+[![CI](https://github.com/sskrc/sysdynlab/actions/workflows/ci.yml/badge.svg)](https://github.com/sskrc/sysdynlab/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-*A collaborative, browser-based system dynamics modeling tool with Vensim-level features and `.mdl` import/export. English summary [below](#english).*
+[English](README.en.md) | 日本語
+
+システムダイナミクス（SD）のモデルを、ブラウザで描いてシミュレーションするツールです。
+ストック＆フロー図や因果ループ図を複数人で同時に編集でき、Vensim の `.mdl` ファイルを読み書きできます。
+自分のサーバーで動かすほか、エディタだけを他の Web アプリに埋め込めます。
 
 ![エディタ](docs/images/editor-en.png)
 
-| SyntheSim（日本語 UI） | ループ分析（ダークモード） |
+| ライブ調整（日本語 UI） | ループ分析（ダークモード） |
 |---|---|
-| ![SyntheSim](docs/images/synthesim-ja.png) | ![Loops](docs/images/loops-dark.png) |
+| ![ライブ調整](docs/images/live-tuning-ja.png) | ![Loops](docs/images/loops-dark.png) |
 
 ## 主な機能
 
@@ -23,7 +27,7 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 **シミュレーションと分析**
 - Euler / RK2 / RK4、Vensim の組み込み関数（DELAY1/3/N/FIXED、SMOOTH 系、TREND、FORECAST、PULSE TRAIN、RANDOM 系、SUM/VMAX など）
 - 変更のたびに自動で再計算（Web Worker で実行、UI は止まりません）
-- **SyntheSim**（標準でオン）：図の定数の横のスライダーを動かすと、グラフと図の中のミニグラフが即座に変化
+- **ライブ調整**（標準でオン。Vensim の SyntheSim に当たる機能）：図の定数の横のスライダーを動かすと、グラフと図の中のミニグラフが即座に変化
 - グラフ・表・原因ストリップグラフ、図の上に置ける大きなグラフ・表（位相図にも対応）、実行結果の保存と比較、シナリオ（チームで共有）
 - 原因ツリー / 使用先ツリー、フィードバックループの検出と図での強調表示、単位チェック、式一覧
 - **モンテカルロ感度分析**（一様・正規・三角分布、ラテン超方格、信頼区間の帯グラフ）
@@ -31,36 +35,36 @@ Vensim と同等以上の機能を目標にしており、Vensim の `.mdl` フ�
 
 **Python ノートブック（PySD 連携）**
 - Jupyter のようなノートブックをプロジェクトに追加できます（画面上部の「Python」ボタン）。Python はブラウザ内で動くので（[Pyodide](https://pyodide.org)）、サーバー側の準備は不要です
-- 開いているモデルを `wv` モジュールでいつでも最新の状態のまま利用：`wv.pysd_model()` で [PySD](https://pysd.readthedocs.io) に変換・実行、`wv.results()` で WebVensim の実行結果（SyntheSim の値を含む）を pandas DataFrame で取得、`wv.simulate(params)` で高速な再計算
-- 結果をエディタに戻せます：`wv.add_run(df, "名前")` で PySD などの結果を WebVensim のグラフに追加して比較、`wv.set_constant("名前", 値)` でモデルの定数を変更
+- 開いているモデルを `sdl` モジュールでいつでも最新の状態のまま利用：`sdl.pysd_model()` で [PySD](https://pysd.readthedocs.io) に変換・実行、`sdl.results()` で SysDynLab の実行結果（ライブ調整の値を含む）を pandas DataFrame で取得、`sdl.simulate(params)` で高速な再計算
+- 結果をエディタに戻せます：`sdl.add_run(df, "名前")` で PySD などの結果を SysDynLab のグラフに追加して比較、`sdl.set_constant("名前", 値)` でモデルの定数を変更
 - numpy・pandas・SciPy・matplotlib（日本語ラベル対応）・scikit-learn など。`import` で自動読み込み、`%pip install` で追加
 - セルは共同編集（相手のカーソルも表示）、出力は共有。IPython 互換（`%time`、`?` ヘルプ、補完、色付きトレースバック）、中断・再起動、Markdown セル、`.ipynb` の読み込み・書き出し、図とノートブックの左右並べ表示
 
 **AI アシスタント・スクリプト連携**
 - **組み込みの AI アシスタント（任意）**：[AI-Router](https://github.com/sskrc/ai-router) を設定すると、エディタの「AI」タブで、開いているモデルについて質問したり「出生率を追加して」のように指示して直接編集させたりできます（変更は Ctrl+Z で元に戻せます）。式を入力中は AI が式の候補を灰色で表示し、Tab で採用できます（[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) の「AI 機能」）
-- お使いの AI（Claude Code、Claude Desktop、Cursor、VS Code など）を WebVensim の **MCP サーバー**（`/api/mcp`）に接続すると、AI がモデルを読み、ストック・フロー・変数を追加・変更し、シミュレーションやループ分析まで行えます。変更はエディタにリアルタイムで反映され、変更前の状態は履歴に自動保存されます
+- お使いの AI（Claude Code、Claude Desktop、Cursor、VS Code など）を SysDynLab の **MCP サーバー**（`/api/mcp`）に接続すると、AI がモデルを読み、ストック・フロー・変数を追加・変更し、シミュレーションやループ分析まで行えます。変更はエディタにリアルタイムで反映され、変更前の状態は履歴に自動保存されます
 - **編集 API**（`POST /api/projects/:id/edit`）：変数名で指定する「操作」のリストでモデルを編集（全件成功か全件失敗）。新しい要素は関連する変数の近くに自動配置され、式に必要な矢印も自動で描かれます。結果としてモデルの診断（エラー・警告）が返ります
 - **Agent Skill**（Claude Code などのエージェント向け）と、依存パッケージ不要の **Python クライアント**（ライブラリ兼コマンドラインツール）を設定画面からダウンロード可能
-- ノートブックの Python からも `wv.add_stock()`、`wv.add_flow()`、`wv.edit([...])` などでモデルを直接編集（Ctrl+Z で元に戻せます）
+- ノートブックの Python からも `sdl.add_stock()`、`sdl.add_flow()`、`sdl.edit([...])` などでモデルを直接編集（Ctrl+Z で元に戻せます）
 - API トークンは読み取り専用にもできます。設定方法は「アカウント設定 ▸ AI アシスタント・スクリプト連携」に表示されます（詳細: [docs/EXTENDING.md](docs/EXTENDING.md)）
 
 **共同作業とアカウント**
 - 同じプロジェクトを複数人でリアルタイム編集（Yjs CRDT）。相手のカーソル・選択・編集中の変数が見えます
-- SyntheSim のスライダーの値も全員で共有（誰が動かしているか表示。パネルで自分だけの値に切り替え可能）
+- ライブ調整のスライダーの値も全員で共有（誰が動かしているか表示。パネルで自分だけの値に切り替え可能）
 - プロジェクト一覧はリアルタイムに更新（SSE）。共有されたプロジェクトがすぐに現れ、通知が表示されます
 - アカウント（メール＋パスワード）と OIDC ログイン。**Authentik 経由で Google ログイン**に対応
 - メンバー招待（編集者/閲覧者）、招待リンク、バージョン履歴（保存・復元）
 
 **互換性・入出力**
 - Vensim `.mdl` の読み込み（式・添字・ルックアップ・スケッチ・図上のグラフ/表/スライダー・カスタムグラフ）と書き出し
-- SDXorg の Vensim テストモデル 125 個で、Vensim の出力と 0.1% 以内で一致することを自動テストで確認
+- [SDXorg のテストモデル](https://github.com/SDXorg/test-models) 153 個のうち 125 個で、Vensim の出力と 0.1% 以内で一致することを自動テストで確認（残りの 28 個は[未対応の機能](#未対応の機能)を使うもの）
 - JSON、図の SVG / PNG、結果の CSV、式ドキュメント（Markdown）
 
 **その他**
 - 日本語 / 英語 UI（切替可能、ユーザーごとに保存）、ライト / ダークテーマ
 - **スマートフォン・タブレット対応**：小さな画面では図を全画面に表示し、ツールは画面下に、パネル（プロパティ・結果）は下から（横向きでは右から）出るシートに切り替わります。2 本指でズーム、長押しでメニュー、ダブルタップで名前の変更
 - プラグイン機構（関数・インポーター・エクスポーター・結果パネル）と REST API・MCP
-- **他のアプリへの埋め込み**：サーバー無しで動くエディタ（`embed.html`）を、タグごとに Release の `webvensim-embed.tar.gz` として配布。ファイル管理などのアプリが iframe に入れ、`.mdl` を postMessage で渡して保存します（[docs/EMBEDDING.md](docs/EMBEDDING.md)）
+- **他のアプリへの埋め込み**：サーバー無しで動くエディタ（`embed.html`）を、タグごとに Release の `sysdynlab-embed.tar.gz` として配布。ファイル管理などのアプリが iframe に入れ、`.mdl` を postMessage で渡して保存します（[docs/EMBEDDING.md](docs/EMBEDDING.md)）
 
 ## すぐに試す（開発環境）
 
@@ -137,46 +141,20 @@ pnpm test:compat
 外部データ関数（GET XLS DATA など）、マクロ、ALLOCATE / VECTOR / 行列関数、Reality Check は未対応です
 （読み込み時に警告が表示されます）。詳細は [packages/engine/README.md](packages/engine/README.md) を参照してください。
 
----
+## 文書
 
-## English
+| 文書 | 内容 |
+|---|---|
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 開発環境、Docker Compose、ログイン（Authentik・Google）、AI 機能、環境変数（日英） |
+| [docs/EMBEDDING.md](docs/EMBEDDING.md) | エディタを他のアプリに埋め込む方法と取り決め `sdl-embed/1`（英語、日本語の要約つき） |
+| [docs/EXTENDING.md](docs/EXTENDING.md) | 関数・プラグイン・REST API・MCP・Skill（英語、日本語の要約つき） |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 内部の構成（英語） |
+| [CHANGELOG.md](CHANGELOG.md) | 変更の記録（英語） |
+| [SECURITY.md](SECURITY.md) | 脆弱性の報告と、公開する前の確認（日英） |
 
-WebVensim is a browser-based system dynamics modeling tool for teams.
+## ライセンスと商標
 
-- **Modeling:** stock & flow and causal loop diagrams, curved arrows with polarity, shadow variables, multiple views,
-  equation editor with completion and live errors, graphical lookups, data variables, subscripts, units.
-- **Simulation & analysis:** Euler/RK2/RK4 with Vensim's builtin functions (delays, smooths, pulses, random, arrays),
-  automatic re-simulation in a Web Worker, **SyntheSim** sliders, graphs/tables/causes strips, live graphs and tables
-  (incl. phase plots) placed on the diagram, saved runs and shared
-  scenarios, causes/uses trees, loop detection with highlighting, units check, **Monte Carlo sensitivity** and
-  **optimization/calibration**.
-- **Python notebooks:** Jupyter-like notebooks in each project, running Python in the browser (Pyodide):
-  `wv.pysd_model()` translates the current model with [PySD](https://pysd.readthedocs.io), `wv.results()` / `wv.simulate()`
-  give WebVensim's results as pandas DataFrames, and `wv.add_run()` / `wv.set_constant()` send results and changes back
-  to the editor. IPython-compatible (magics, help, completion, matplotlib), collaborative cells with shared outputs,
-  `.ipynb` import/export.
-- **AI assistants & scripts:** an **MCP server** (`/api/mcp`) lets AI assistants (Claude Code, Claude Desktop, Cursor,
-  VS Code, …) read, build, edit and simulate models, live in front of the user; a name-based **editing API**
-  (`POST /api/projects/:id/edit`) with automatic diagram layout and arrows; a downloadable **Agent Skill** and a
-  dependency-free **Python client** (the settings page creates a token first and puts it into the commands, config
-  files and downloads); notebooks edit the open model with `wv.add_stock()`, `wv.edit([...])`, …
-  (undoable). Read-only API tokens.
-- **Built-in AI assistant (optional):** with an [AI-Router](https://github.com/sskrc/ai-router) configured, the editor's
-  "AI" tab answers questions about the open model and edits it on request (every change can be undone), and equations
-  are predicted while you type (grey text, Tab accepts). See *AI features* in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-- **Collaboration:** real-time co-editing (Yjs) with live cursors and selections, shared SyntheSim slider values
-  (with who is moving them; private values on request), a project list that updates live over Server-Sent Events
-  (projects shared with you appear right away, with a notification), accounts, OIDC login
-  (**Google via Authentik**), editor/viewer roles, invitation links, version history.
-- **Compatibility:** Vensim `.mdl` import/export (including graphs, tables and sliders placed on the sketch and custom graphs); 125 SDXorg test models match Vensim's output within 0.1 %.
-- **i18n & extensibility:** English/Japanese UI, light/dark theme, plugin registry and REST API.
-- **Phones and tablets:** on a small screen the diagram fills the screen, the tools move to the bottom and the panels
-  become sheets that slide up (in from the right on a phone on its side) one at a time; pinch to zoom, hold a finger for the context menu, double-tap to rename.
-- **Embedding:** the editor without the server (`embed.html`, released as `webvensim-embed.tar.gz` for every tag) runs in
-  a frame of another application, which sends and stores the `.mdl` file over `postMessage` ([docs/EMBEDDING.md](docs/EMBEDDING.md)).
+[MIT License](LICENSE) です。ビルドに含まれるライブラリのライセンスは、ビルドしたファイルの `LICENSES.txt` に入ります。
 
-Quick start: `pnpm install && pnpm dev`, then open http://localhost:5173.
-When the browser is on another machine (VS Code port forwarding, SSH), use `pnpm dev:remote` instead: it serves the
-optimized, compressed build (a few files under 1 MB instead of ~900 modules) and rebuilds on changes (reload to see them).
-Production: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-Extending: [docs/EXTENDING.md](docs/EXTENDING.md). Embedding: [docs/EMBEDDING.md](docs/EMBEDDING.md).
+Vensim と SyntheSim は Ventana Systems, Inc. の商標です。SysDynLab は独立したプロジェクトで、Ventana Systems, Inc. とは
+関係がなく、承認や後援も受けていません。これらの名前は、ファイル形式と機能の互換性を説明するためだけに使っています。

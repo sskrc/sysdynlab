@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { crc32 } from '../src/lib/zip';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
@@ -20,7 +20,7 @@ function hasPython(): boolean {
   }
 }
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let base: string;
 let alice: TestUser;
 let token: string;
@@ -32,7 +32,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${(server.app.server.address() as AddressInfo).port}`;
   alice = await registerUser(server.app, 'Alice');
   token = (await as(server.app, alice).post('/api/users/me/tokens', { name: 'skill' })).json().token;
-  dir = mkdtempSync(join(tmpdir(), 'wv-skill-'));
+  dir = mkdtempSync(join(tmpdir(), 'sdl-skill-'));
 });
 
 afterAll(async () => {
@@ -51,17 +51,17 @@ describe('integration downloads', () => {
     expect(res.headers['content-type']).toBe('application/zip');
     expect(res.rawPayload.subarray(0, 4).toString('hex')).toBe('504b0304');
     writeFileSync(join(dir, 'skill.zip'), res.rawPayload);
-    const py = await server.app.inject({ method: 'GET', url: '/api/integrations/webvensim.py' });
+    const py = await server.app.inject({ method: 'GET', url: '/api/integrations/sysdynlab.py' });
     expect(py.statusCode).toBe(200);
     expect(py.body).toContain('DEFAULT_URL = "http://localhost:5173"');
   });
 
   it('writes one of the user’s tokens into the downloads, for the browser session only', async () => {
-    const py = await as(server.app, alice).post('/api/integrations/webvensim.py', { token });
+    const py = await as(server.app, alice).post('/api/integrations/sysdynlab.py', { token });
     expect(py.statusCode).toBe(200);
     expect(py.headers['cache-control']).toBe('no-store');
     expect(py.body).toContain(`DEFAULT_TOKEN = "${token}"`);
-    expect((await server.app.inject({ method: 'GET', url: '/api/integrations/webvensim.py' })).body).toContain('DEFAULT_TOKEN = ""');
+    expect((await server.app.inject({ method: 'GET', url: '/api/integrations/sysdynlab.py' })).body).toContain('DEFAULT_TOKEN = ""');
 
     const bob = await registerUser(server.app, 'Bob');
     const bobs = (await as(server.app, bob).post('/api/users/me/tokens', { name: 'b' })).json().token as string;
@@ -69,12 +69,12 @@ describe('integration downloads', () => {
       [null, token, 401],
       [alice, bobs, 404], // somebody else's token
       [alice, `${token.slice(0, -1)}x`, 404],
-      [alice, 'wvt_"; import os; "', 404],
+      [alice, 'sdlt_"; import os; "', 404],
     ] as const) {
       expect((await as(server.app, user).post('/api/integrations/skill.zip', { token: t })).statusCode).toBe(status);
     }
     // a token cannot hand out tokens
-    const viaToken = await server.app.inject({ method: 'POST', url: '/api/integrations/webvensim.py', headers: { authorization: `Bearer ${token}` }, payload: { token } });
+    const viaToken = await server.app.inject({ method: 'POST', url: '/api/integrations/sysdynlab.py', headers: { authorization: `Bearer ${token}` }, payload: { token } });
     expect(viaToken.statusCode).toBe(403);
   });
 
@@ -90,14 +90,14 @@ describe('integration downloads', () => {
       const out = join(dir, ro ? 'with-reader' : 'with-token');
       writeFileSync(`${out}.zip`, res.rawPayload);
       await run('python3', ['-m', 'zipfile', '-e', `${out}.zip`, out]);
-      const skill = readFileSync(join(out, 'webvensim/SKILL.md'), 'utf8');
+      const skill = readFileSync(join(out, 'sysdynlab/SKILL.md'), 'utf8');
       expect(skill).toContain('contains the user\'s API token');
       expect(skill).not.toContain(t); // the model reads SKILL.md: the token stays in the script
       expect(skill.includes('The token is read-only')).toBe(ro);
-      // no WEBVENSIM_TOKEN and no token file: the script uses its own
-      const env = { ...process.env, WEBVENSIM_URL: base, HOME: out };
-      delete (env as Record<string, string | undefined>).WEBVENSIM_TOKEN;
-      const projects = await run('python3', [join(out, 'webvensim/scripts/webvensim.py'), 'create', ro ? 'Read only' : 'Set up'], { env }).catch((e) => e);
+      // no SYSDYNLAB_TOKEN and no token file: the script uses its own
+      const env = { ...process.env, SYSDYNLAB_URL: base, HOME: out };
+      delete (env as Record<string, string | undefined>).SYSDYNLAB_TOKEN;
+      const projects = await run('python3', [join(out, 'sysdynlab/scripts/sysdynlab.py'), 'create', ro ? 'Read only' : 'Set up'], { env }).catch((e) => e);
       if (ro) expect(projects.stderr).toContain('read-only');
       else expect(projects.stdout).toMatch(/^[0-9a-f-]{36}\n/);
     }
@@ -106,13 +106,13 @@ describe('integration downloads', () => {
   it.skipIf(!hasPython())('unpacks into a valid skill whose script drives the API', async () => {
     // extracting with Python's zipfile also verifies the checksums
     await run('python3', ['-m', 'zipfile', '-e', join(dir, 'skill.zip'), dir]);
-    const skill = readFileSync(join(dir, 'webvensim/SKILL.md'), 'utf8');
-    expect(skill).toMatch(/^---\nname: webvensim\ndescription: .+\n---\n/);
-    expect(readFileSync(join(dir, 'webvensim/reference/operations.md'), 'utf8')).toContain('## addVariable');
-    expect(readFileSync(join(dir, 'webvensim/reference/functions.md'), 'utf8')).toContain('IF THEN ELSE');
+    const skill = readFileSync(join(dir, 'sysdynlab/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/^---\nname: sysdynlab\ndescription: .+\n---\n/);
+    expect(readFileSync(join(dir, 'sysdynlab/reference/operations.md'), 'utf8')).toContain('## addVariable');
+    expect(readFileSync(join(dir, 'sysdynlab/reference/functions.md'), 'utf8')).toContain('IF THEN ELSE');
 
-    const script = join(dir, 'webvensim/scripts/webvensim.py');
-    const env = { ...process.env, WEBVENSIM_URL: base, WEBVENSIM_TOKEN: token };
+    const script = join(dir, 'sysdynlab/scripts/sysdynlab.py');
+    const env = { ...process.env, SYSDYNLAB_URL: base, SYSDYNLAB_TOKEN: token };
     const cli = async (...args: string[]) => (await run('python3', [script, ...args], { env })).stdout;
 
     const [id] = (await cli('create', 'From Python')).trim().split('\n');
@@ -146,7 +146,7 @@ describe('integration downloads', () => {
     // as a library
     const lib = await run(
       'python3',
-      ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(join(dir, 'webvensim/scripts'))})\nfrom webvensim import Client\nwv = Client()\nprint(wv.simulate("${id}", variables=["Savings"])["series"]["Savings"][0])`],
+      ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(join(dir, 'sysdynlab/scripts'))})\nfrom sysdynlab import Client\nsdl = Client()\nprint(sdl.simulate("${id}", variables=["Savings"])["series"]["Savings"][0])`],
       { env },
     );
     expect(Number(lib.stdout.trim())).toBe(100);

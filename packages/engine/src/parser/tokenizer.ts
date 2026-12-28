@@ -1,4 +1,4 @@
-import { canonicalName } from '@webvensim/model';
+import { canonicalName } from '@sysdynlab/model';
 import type { ParseError } from './ast';
 
 export type TokenType = 'num' | 'name' | 'op' | 'kw' | 'str' | 'eof';

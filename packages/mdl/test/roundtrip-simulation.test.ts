@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compile } from '@webvensim/engine';
+import { compile } from '@sysdynlab/engine';
 import { parseMdl, writeMdl, SAMPLE_MODELS } from '../src';
 
 describe('export → import keeps simulation results', () => {

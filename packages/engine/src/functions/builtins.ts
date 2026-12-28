@@ -859,7 +859,7 @@ export const BUILTINS: BuiltinDef[] = [
   }),
 ];
 
-/** Known Vensim functions that WebVensim does not implement (reported as eq.unsupportedFunction). */
+/** Known Vensim functions that SysDynLab does not implement (reported as eq.unsupportedFunction). */
 export const UNSUPPORTED_FUNCTIONS = new Set(
   [
     'get xls data',

@@ -96,7 +96,7 @@ export function ServerEvents() {
           try {
             const res = await fetch('/api/events', {
               credentials: 'same-origin',
-              headers: { 'X-WV-CSRF': sessionProof(), accept: 'text/event-stream' },
+              headers: { 'X-SDL-CSRF': sessionProof(), accept: 'text/event-stream' },
               cache: 'no-store',
               signal,
             });

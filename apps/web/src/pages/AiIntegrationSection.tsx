@@ -96,7 +96,7 @@ interface CreatedToken {
 
 /**
  * How to connect AI assistants (MCP), agents (Skill) and scripts (Python) to
- * WebVensim: first an API token is created here, then the commands, settings
+ * SysDynLab: first an API token is created here, then the commands, settings
  * files and downloads contain it, so that they work as they are. The token is
  * shown only on this page (the server keeps a hash), so leaving it means
  * creating a new one.
@@ -183,31 +183,31 @@ function Connect({ token }: { token: string }) {
   const origin = window.location.origin;
   const mcpUrl = `${origin}/api/mcp`;
 
-  const claudeCode = `claude mcp add --transport http webvensim ${mcpUrl} \\\n  --header "Authorization: Bearer ${token}"`;
+  const claudeCode = `claude mcp add --transport http sysdynlab ${mcpUrl} \\\n  --header "Authorization: Bearer ${token}"`;
   const claudeDesktop = JSON.stringify(
     {
       mcpServers: {
-        webvensim: {
+        sysdynlab: {
           command: 'npx',
-          args: ['-y', 'mcp-remote', mcpUrl, '--header', 'Authorization:${WEBVENSIM_AUTH}'],
-          env: { WEBVENSIM_AUTH: `Bearer ${token}` },
+          args: ['-y', 'mcp-remote', mcpUrl, '--header', 'Authorization:${SYSDYNLAB_AUTH}'],
+          env: { SYSDYNLAB_AUTH: `Bearer ${token}` },
         },
       },
     },
     null,
     2,
   );
-  const generic = JSON.stringify({ mcpServers: { webvensim: { url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
-  const vscode = JSON.stringify({ servers: { webvensim: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
-  const python = `from webvensim import Client   # webvensim.py next to your script (URL and token are in it)
+  const generic = JSON.stringify({ mcpServers: { sysdynlab: { url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
+  const vscode = JSON.stringify({ servers: { sysdynlab: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
+  const python = `from sysdynlab import Client   # sysdynlab.py next to your script (URL and token are in it)
 
-wv = Client()
-project = wv.create_project("Bathtub")
-wv.edit(project, [
+sdl = Client()
+project = sdl.create_project("Bathtub")
+sdl.edit(project, [
     {"op": "addVariable", "name": "Water", "kind": "stock", "initial": "50"},
     {"op": "addVariable", "name": "outflow", "from": "Water", "equation": "Water / 4"},
 ])
-print(wv.simulate(project)["series"]["Water"][-1])`;
+print(sdl.simulate(project)["series"]["Water"][-1])`;
 
   return (
     <div data-testid="ai-connect">
@@ -244,15 +244,15 @@ print(wv.simulate(project)["series"]["Water"][-1])`;
         </TabsContent>
         <TabsContent value="skill" className="mt-3 text-sm">
           <p className="text-fg-muted">{t('settings.ai.skillIntro')}</p>
-          <DownloadWithToken path="/integrations/skill.zip" file="webvensim-skill.zip" token={token}>
+          <DownloadWithToken path="/integrations/skill.zip" file="sysdynlab-skill.zip" token={token}>
             {t('settings.ai.skillDownload')}
           </DownloadWithToken>
           <p className="mt-3 text-fg-muted">{t('settings.ai.skillInstall')}</p>
-          <Snippet text="unzip webvensim-skill.zip -d ~/.claude/skills/" />
+          <Snippet text="unzip sysdynlab-skill.zip -d ~/.claude/skills/" />
         </TabsContent>
         <TabsContent value="python" className="mt-3 text-sm">
           <p className="text-fg-muted">{t('settings.ai.pythonIntro')}</p>
-          <DownloadWithToken path="/integrations/webvensim.py" file="webvensim.py" token={token}>
+          <DownloadWithToken path="/integrations/sysdynlab.py" file="sysdynlab.py" token={token}>
             {t('settings.ai.pythonDownload')}
           </DownloadWithToken>
           <Snippet text={python} />

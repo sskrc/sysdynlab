@@ -2,7 +2,7 @@ import { Layers, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { canonicalName, newId, type Dimension } from '@webvensim/model';
+import { canonicalName, newId, type Dimension } from '@sysdynlab/model';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/input';

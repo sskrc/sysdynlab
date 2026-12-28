@@ -9,7 +9,7 @@ const VERSION = '0.1.0';
 
 /**
  * MCP endpoint for AI assistants (Claude, ChatGPT, Cursor, ...), authenticated
- * with a personal API token: `Authorization: Bearer wvt_...`. Read-only
+ * with a personal API token: `Authorization: Bearer sdlt_...`. Read-only
  * tokens only see the tools that do not change anything.
  */
 export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -18,11 +18,11 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post(MCP_PATH, async (req, reply) => {
     const user = req.user;
     if (!user) {
-      reply.header('www-authenticate', 'Bearer realm="WebVensim"');
+      reply.header('www-authenticate', 'Bearer realm="SysDynLab"');
       return reply.status(401).send({
         jsonrpc: '2.0',
         id: null,
-        error: { code: -32001, message: 'Authentication required: send a WebVensim API token as "Authorization: Bearer wvt_..."' },
+        error: { code: -32001, message: 'Authentication required: send a SysDynLab API token as "Authorization: Bearer sdlt_..."' },
       });
     }
     try {

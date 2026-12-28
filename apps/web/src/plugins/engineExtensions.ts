@@ -5,7 +5,7 @@
  *
  * Example (see docs/EXTENDING.md):
  *
- *   import { registerFunction } from '@webvensim/engine';
+ *   import { registerFunction } from '@sysdynlab/engine';
  *   registerFunction({
  *     name: 'CLAMP',
  *     signature: 'CLAMP(x, low, high)',

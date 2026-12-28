@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
-import { newId } from '@webvensim/model';
+import { newId } from '@sysdynlab/model';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState, Slider, Switch } from '@/components/ui/misc';
@@ -14,12 +14,12 @@ import { useSim } from '../sim/simStore';
 import type { ConstantInfo } from '../sim/protocol';
 import { sliderRange } from '../sim/sliderRange';
 
-export function SynthesimPanel() {
+export function LiveTuningPanel() {
   const { t } = useTranslation();
   const { sim, actions } = useEditor();
   const readOnly = useSessionState((s) => s.readOnly);
-  const { synthesim, constants, overrides, shared } = useSim(
-    useShallow((s) => ({ synthesim: s.synthesim, constants: s.constants, overrides: s.overrides, shared: s.syncSliders })),
+  const { liveTuning, constants, overrides, shared } = useSim(
+    useShallow((s) => ({ liveTuning: s.liveTuning, constants: s.constants, overrides: s.overrides, shared: s.syncSliders })),
   );
   // viewers follow shared sliders but cannot move them
   const locked = readOnly && shared;
@@ -30,16 +30,16 @@ export function SynthesimPanel() {
     return constants.filter((c) => !s || c.key.toLowerCase().includes(s)).sort((a, b) => a.key.localeCompare(b.key));
   }, [constants, q]);
 
-  if (!synthesim) {
+  if (!liveTuning) {
     return (
       <EmptyState
         icon={<Zap />}
-        title={t('synthesim.title')}
-        description={t('synthesim.description')}
+        title={t('liveTuning.title')}
+        description={t('liveTuning.description')}
         action={
-          <Button variant="primary" onClick={() => sim.setSynthesim(true)}>
+          <Button variant="primary" onClick={() => sim.setLiveTuning(true)}>
             <Zap />
-            {t('synthesim.start')}
+            {t('liveTuning.start')}
           </Button>
         }
       />
@@ -48,10 +48,10 @@ export function SynthesimPanel() {
   const changed = Object.keys(overrides).length;
 
   const saveScenario = () => {
-    const name = window.prompt(t('synthesim.scenarioName'), t('synthesim.defaultScenario', { n: new Date().toLocaleTimeString() }));
+    const name = window.prompt(t('liveTuning.scenarioName'), t('liveTuning.defaultScenario', { n: new Date().toLocaleTimeString() }));
     if (!name) return;
     actions.saveScenario({ id: newId('s'), name, overrides: { ...overrides }, color: SERIES_COLORS[(Math.random() * SERIES_COLORS.length) | 0] });
-    toast.success(t('synthesim.scenarioSaved'));
+    toast.success(t('liveTuning.scenarioSaved'));
   };
   const applyToModel = () => {
     const m = actions.model;
@@ -64,56 +64,56 @@ export function SynthesimPanel() {
       }
     });
     sim.resetOverrides();
-    toast.success(t('synthesim.applied'));
+    toast.success(t('liveTuning.applied'));
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="text-sm font-semibold">{t('synthesim.title')}</div>
-          <div className="text-xs text-fg-muted">{t('synthesim.active', { count: constants.length })}</div>
+          <div className="text-sm font-semibold">{t('liveTuning.title')}</div>
+          <div className="text-xs text-fg-muted">{t('liveTuning.active', { count: constants.length })}</div>
         </div>
-        <Button size="sm" variant="outline" onClick={() => sim.setSynthesim(false)}>
-          {t('synthesim.stop')}
+        <Button size="sm" variant="outline" onClick={() => sim.setLiveTuning(false)}>
+          {t('liveTuning.stop')}
         </Button>
       </div>
       <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2">
         <Switch className="mt-0.5" checked={shared} onCheckedChange={(on) => sim.setSyncSliders(on)} />
         <span className="text-xs">
-          <span className="font-medium text-fg">{t('synthesim.sync')}</span>
+          <span className="font-medium text-fg">{t('liveTuning.sync')}</span>
           <span className="mt-0.5 block text-fg-muted">
-            {!shared ? t('synthesim.syncOffHint') : locked ? t('synthesim.syncViewerHint') : t('synthesim.syncOnHint')}
+            {!shared ? t('liveTuning.syncOffHint') : locked ? t('liveTuning.syncViewerHint') : t('liveTuning.syncOnHint')}
           </span>
         </span>
       </label>
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-subtle" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('synthesim.search')} className="h-8 pl-8 text-xs" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('liveTuning.search')} className="h-8 pl-8 text-xs" />
       </div>
       {changed > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {!locked && (
             <Button size="sm" variant="ghost" onClick={() => sim.resetOverrides()}>
               <RotateCcw />
-              {t('synthesim.resetAll')}
+              {t('liveTuning.resetAll')}
             </Button>
           )}
           {!readOnly && (
             <Button size="sm" variant="ghost" onClick={saveScenario}>
               <Save />
-              {t('synthesim.saveScenario')}
+              {t('liveTuning.saveScenario')}
             </Button>
           )}
           {!readOnly && (
             <Button size="sm" variant="ghost" onClick={applyToModel}>
               <Upload />
-              {t('synthesim.applyToModel')}
+              {t('liveTuning.applyToModel')}
             </Button>
           )}
         </div>
       )}
-      {list.length === 0 && <p className="text-xs text-fg-muted">{t('synthesim.noConstants')}</p>}
+      {list.length === 0 && <p className="text-xs text-fg-muted">{t('liveTuning.noConstants')}</p>}
       <div className="space-y-4">
         {list.map((c) => (
           <ConstantRow
@@ -158,7 +158,7 @@ function ConstantRow({
             <span
               className="truncate rounded px-1 text-[10px] leading-4 font-medium text-white"
               style={{ background: mover.color }}
-              title={t('synthesim.peerMoving', { name: mover.name })}
+              title={t('liveTuning.peerMoving', { name: mover.name })}
             >
               {mover.name}
             </span>
@@ -178,7 +178,7 @@ function ConstantRow({
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
           {isChanged && !locked && (
-            <button className="text-fg-subtle hover:text-fg" onClick={() => sim.setOverride(c.key, undefined)} aria-label={t('synthesim.reset')}>
+            <button className="text-fg-subtle hover:text-fg" onClick={() => sim.setOverride(c.key, undefined)} aria-label={t('liveTuning.reset')}>
               <RotateCcw className="size-3" />
             </button>
           )}

@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LookupTable } from '@webvensim/model';
+import type { LookupTable } from '@sysdynlab/model';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/misc';
 import { cn, formatNumber } from '@/lib/utils';

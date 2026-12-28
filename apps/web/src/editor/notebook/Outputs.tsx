@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MimeBundle, NotebookOutput } from '@webvensim/model';
+import type { MimeBundle, NotebookOutput } from '@sysdynlab/model';
 import { cn } from '@/lib/utils';
 import { parseAnsi } from './ansi';
 import { renderMarkdown, sanitizeHtml } from './markdown';

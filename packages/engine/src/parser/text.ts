@@ -1,4 +1,4 @@
-import { canonicalName, nameForEquation } from '@webvensim/model';
+import { canonicalName, nameForEquation } from '@sysdynlab/model';
 import { isFunctionName } from '../functions/registry';
 import { tokenizeLenient, type Token } from './tokenizer';
 

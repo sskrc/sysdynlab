@@ -1,4 +1,4 @@
-import type { Model, SimSettings } from '@webvensim/model';
+import type { Model, SimSettings } from '@sysdynlab/model';
 import type {
   ConstantInfo,
   Diagnostic,
@@ -7,7 +7,7 @@ import type {
   OutputInfo,
   SensitivityConfig,
   SensitivityResult,
-} from '@webvensim/engine';
+} from '@sysdynlab/engine';
 
 export type { ConstantInfo, Diagnostic, OptimizeConfig, OptimizeResult, OutputInfo, SensitivityConfig, SensitivityResult };
 

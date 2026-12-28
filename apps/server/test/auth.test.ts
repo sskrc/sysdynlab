@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, proofHeaders, PUBLIC_URL, registerUser, sessionCookie } from './helpers';
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 beforeAll(async () => {
   server = await createTestApp();
 });
@@ -24,18 +25,18 @@ describe('auth', () => {
       payload: { email: '  Bob@Example.COM ', password: 'supersecret', name: 'Bob' },
     });
     expect(reg.statusCode).toBe(200);
-    const cookie = reg.cookies.find((c) => c.name === 'wv_session')!;
+    const cookie = reg.cookies.find((c) => c.name === 'sdl_session')!;
     expect(cookie.httpOnly).toBe(true);
     expect(cookie.sameSite).toBe('Lax');
     // the page reads the session proof from a cookie it can see
-    const proof = reg.cookies.find((c) => c.name === 'wv_csrf')!;
+    const proof = reg.cookies.find((c) => c.name === 'sdl_csrf')!;
     expect(proof.httpOnly).toBeFalsy();
-    expect(proofHeaders(cookie.value)['x-wv-csrf']).toBe(proof.value);
+    expect(proofHeaders(cookie.value)['x-sdl-csrf']).toBe(proof.value);
     const user = reg.json().user;
     expect(user).toMatchObject({ email: 'bob@example.com', name: 'Bob', hasPassword: true, providers: [] });
     expect(user.color).toMatch(/^#[0-9a-f]{6}$/);
 
-    const me = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: cookie.value } });
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { sdl_session: cookie.value } });
     expect(me.statusCode).toBe(200);
     expect(me.json().user.id).toBe(user.id);
 
@@ -47,9 +48,9 @@ describe('auth', () => {
     expect(dup.statusCode).toBe(409);
     expect(dup.json().error.code).toBe('email_taken');
 
-    const out = await app.inject({ method: 'POST', url: '/api/auth/logout', cookies: { wv_session: cookie.value }, headers: proofHeaders(cookie.value) });
+    const out = await app.inject({ method: 'POST', url: '/api/auth/logout', cookies: { sdl_session: cookie.value }, headers: proofHeaders(cookie.value) });
     expect(out.json()).toEqual({ ok: true });
-    const me2 = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: cookie.value } });
+    const me2 = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { sdl_session: cookie.value } });
     expect(me2.statusCode).toBe(401);
     expect(me2.json().error.code).toBe('unauthorized');
 
@@ -74,8 +75,8 @@ describe('auth', () => {
   it('ignores the session cookie without the page’s proof (e.g. requests from notebook code)', async () => {
     const app = server.app;
     const u = await registerUser(app, 'Proof');
-    const proof = proofHeaders(u.cookie)['x-wv-csrf'];
-    const cookies = { wv_session: u.cookie, wv_csrf: proof };
+    const proof = proofHeaders(u.cookie)['x-sdl-csrf'];
+    const cookies = { sdl_session: u.cookie, sdl_csrf: proof };
     // what a Web Worker can do: the browser attaches the cookies, but it cannot read them
     const plain = await app.inject({ method: 'GET', url: '/api/projects', cookies });
     expect(plain.statusCode).toBe(401);
@@ -83,7 +84,7 @@ describe('auth', () => {
     expect(me.statusCode).toBe(401);
     const create = await app.inject({ method: 'POST', url: '/api/projects', cookies, payload: { name: 'x' } });
     expect(create.statusCode).toBe(401);
-    const wrong = await app.inject({ method: 'GET', url: '/api/projects', cookies, headers: { 'x-wv-csrf': `${proof}x` } });
+    const wrong = await app.inject({ method: 'GET', url: '/api/projects', cookies, headers: { 'x-sdl-csrf': `${proof}x` } });
     expect(wrong.statusCode).toBe(401);
     expect((await as(app, u).get('/api/projects')).statusCode).toBe(200);
     // also the event stream needs it in the header: never in the URL (logs keep URLs)
@@ -94,11 +95,11 @@ describe('auth', () => {
   it('gives sessions from before the proof existed their proof cookie', async () => {
     const app = server.app;
     const u = await registerUser(app, 'Legacy');
-    const me = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: u.cookie } });
+    const me = await app.inject({ method: 'GET', url: '/api/auth/me', cookies: { sdl_session: u.cookie } });
     expect(me.statusCode).toBe(200);
-    expect(me.cookies.find((c) => c.name === 'wv_csrf')?.value).toBe(proofHeaders(u.cookie)['x-wv-csrf']);
+    expect(me.cookies.find((c) => c.name === 'sdl_csrf')?.value).toBe(proofHeaders(u.cookie)['x-sdl-csrf']);
     // only that first request works without it
-    expect((await app.inject({ method: 'GET', url: '/api/projects', cookies: { wv_session: u.cookie } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/api/projects', cookies: { sdl_session: u.cookie } })).statusCode).toBe(401);
   });
 
   it('validates input', async () => {
@@ -212,8 +213,8 @@ describe('config', () => {
     const { loadConfig } = await import('../src/config');
     const cfg = loadConfig(
       {
-        OIDC_AUTHENTIK_ISSUER: 'http://localhost:9000/application/o/webvensim/',
-        OIDC_AUTHENTIK_CLIENT_ID: 'webvensim',
+        OIDC_AUTHENTIK_ISSUER: 'http://localhost:9000/application/o/sysdynlab/',
+        OIDC_AUTHENTIK_CLIENT_ID: 'sysdynlab',
         OIDC_AUTHENTIK_CLIENT_SECRET: 's3cret',
         OIDC_AUTHENTIK_INTERNAL_URL: 'http://authentik-server:9000',
         OIDC_AUTHENTIK_TRUST_EMAIL: 'true',
@@ -227,8 +228,8 @@ describe('config', () => {
       {
         id: 'authentik',
         name: 'Authentik',
-        issuer: 'http://localhost:9000/application/o/webvensim/',
-        clientId: 'webvensim',
+        issuer: 'http://localhost:9000/application/o/sysdynlab/',
+        clientId: 'sysdynlab',
         clientSecret: 's3cret',
         internalUrl: 'http://authentik-server:9000',
         trustEmail: true,
@@ -239,5 +240,8 @@ describe('config', () => {
   it('requires a session secret in production', async () => {
     const { loadConfig } = await import('../src/config');
     expect(() => loadConfig({ NODE_ENV: 'production' }, () => {})).toThrow(/SESSION_SECRET/);
+    // the published example value is not a secret
+    const example = /^SESSION_SECRET=(.+)$/m.exec(readFileSync(new URL('../../../deploy/.env.example', import.meta.url), 'utf8'))![1];
+    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: example }, () => {})).toThrow(/example value/);
   });
 });

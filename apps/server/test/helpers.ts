@@ -1,5 +1,5 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import { buildApp, type WebVensimApp } from '../src/app';
+import { buildApp, type SysDynLabApp } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { PROOF_HEADER, sessionProof } from '../src/auth/sessions';
 
@@ -20,7 +20,7 @@ export function testConfig(extra: Record<string, string> = {}): Config {
   );
 }
 
-export async function createTestApp(extra: Record<string, string> = {}): Promise<WebVensimApp> {
+export async function createTestApp(extra: Record<string, string> = {}): Promise<SysDynLabApp> {
   const server = await buildApp(testConfig(extra), { logger: false });
   await server.app.ready();
   return server;
@@ -34,7 +34,7 @@ export interface TestUser {
 }
 
 export function sessionCookie(res: LightMyRequestResponse): string {
-  const c = res.cookies.find((x) => x.name === 'wv_session');
+  const c = res.cookies.find((x) => x.name === 'sdl_session');
   if (!c) throw new Error(`no session cookie in response (${res.statusCode}): ${res.body}`);
   return c.value;
 }
@@ -65,7 +65,7 @@ export function as(app: FastifyInstance, user: TestUser | null) {
       method,
       url,
       ...(payload !== undefined ? { payload: payload as object } : {}),
-      cookies: user ? { wv_session: user.cookie } : {},
+      cookies: user ? { sdl_session: user.cookie } : {},
       headers: user ? proofHeaders(user.cookie) : {},
     });
   return {

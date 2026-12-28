@@ -55,7 +55,7 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   const res = await fetch(`/api${path}`, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', 'X-WV-CSRF': sessionProof() },
+    headers: { 'content-type': 'application/json', 'X-SDL-CSRF': sessionProof() },
     body: JSON.stringify(body),
     signal,
   });

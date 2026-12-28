@@ -1,4 +1,4 @@
-import type { LookupTable } from '@webvensim/model';
+import type { LookupTable } from '@sysdynlab/model';
 import { findClose, fmtNum } from './scan';
 
 /** Number that may have whitespace between the sign and the digits (`- 1`). */

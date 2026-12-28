@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_MODELS, decodeMdlBytes, parseMdl, writeMdl } from '@webvensim/mdl';
-import { patchEntity } from '@webvensim/model';
+import { SAMPLE_MODELS, decodeMdlBytes, parseMdl, writeMdl } from '@sysdynlab/mdl';
+import { patchEntity } from '@sysdynlab/model';
 import { LocalSession } from '../src/editor/session/collab';
 import { LOCAL_ORIGIN } from '../src/editor/session/origins';
 import { EmbeddedFile, readMdl } from '../src/embed/EmbeddedFile';

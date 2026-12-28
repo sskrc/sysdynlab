@@ -1,4 +1,4 @@
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 type Pending = {

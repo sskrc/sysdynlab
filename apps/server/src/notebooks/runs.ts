@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { NotebookOutput } from '@webvensim/model';
+import type { NotebookOutput } from '@sysdynlab/model';
 import type { Collab } from '../collab/hocuspocus';
 import { HttpError } from '../lib/errors';
 
@@ -83,7 +83,7 @@ export class NotebookRuns {
       new HttpError(
         409,
         'no_browser',
-        `Python runs in the browser: open the project in WebVensim (${projectUrl}) with the same account, then try again.`,
+        `Python runs in the browser: open the project in SysDynLab (${projectUrl}) with the same account, then try again.`,
       );
     this.requests.set(id, request);
     try {

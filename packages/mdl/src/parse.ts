@@ -10,7 +10,7 @@ import {
   type Model,
   type Variable,
   type VariableKind,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 import { evalNumeric } from './control';
 import {
   convertTabbedArray,

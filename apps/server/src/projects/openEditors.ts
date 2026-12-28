@@ -1,10 +1,10 @@
-import { listNotebooks, yDocToModel } from '@webvensim/model';
+import { listNotebooks, yDocToModel } from '@sysdynlab/model';
 import type { AppContext } from '../context';
 import type { Role } from '../db/schema';
 import { listProjectSummaries } from './summaries';
 
 /**
- * What the user has in front of them in WebVensim, for AI assistants and
+ * What the user has in front of them in SysDynLab, for AI assistants and
  * scripts (MCP tool get_current_context, GET /api/users/me/editors): so that
  * "this model" or "this sheet" means what the user sees, and nothing is
  * changed or created elsewhere by mistake.

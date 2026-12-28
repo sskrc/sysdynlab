@@ -1,13 +1,13 @@
-import { analyze, compile, listFunctions } from '@webvensim/engine';
-import { EditError, applyOps, describeModel, diagnose, diffModels, type OpResult } from '@webvensim/edit';
-import { canonicalName, type Model } from '@webvensim/model';
+import { analyze, compile, listFunctions } from '@sysdynlab/engine';
+import { EditError, applyOps, describeModel, diagnose, diffModels, type OpResult } from '@sysdynlab/edit';
+import { canonicalName, type Model } from '@sysdynlab/model';
 import type { EditorContextValue } from '../session/hooks';
 import { useUI } from '../state/uiStore';
 
 /**
- * The assistant's tools (see `assistantTools` of @webvensim/edit), run on the model the user
+ * The assistant's tools (see `assistantTools` of @sysdynlab/edit), run on the model the user
  * has open. An edit is written as one undo step of the user, exactly like the notebooks'
- * `wv.edit()`; the result goes back to the language model as text.
+ * `sdl.edit()`; the result goes back to the language model as text.
  */
 
 export interface EditRecord {

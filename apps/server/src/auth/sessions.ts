@@ -7,7 +7,7 @@ import { deriveToken, randomToken, safeEqual, sha256Hex } from '../lib/crypto';
 import { unauthorized } from '../lib/errors';
 import type { UserRow } from './users';
 
-export const SESSION_COOKIE = 'wv_session';
+export const SESSION_COOKIE = 'sdl_session';
 /**
  * Requests authenticated by the session cookie must also send the session's proof in this
  * header. The page reads it from the CSRF_COOKIE (not httpOnly); code that runs elsewhere in
@@ -15,8 +15,8 @@ export const SESSION_COOKIE = 'wv_session';
  * which runs in a Web Worker and can be written by any collaborator) cannot, so the server
  * treats its requests as anonymous.
  */
-export const PROOF_HEADER = 'x-wv-csrf';
-export const CSRF_COOKIE = 'wv_csrf';
+export const PROOF_HEADER = 'x-sdl-csrf';
+export const CSRF_COOKIE = 'sdl_csrf';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Extend the session at most once per hour (sliding expiry). */
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000;

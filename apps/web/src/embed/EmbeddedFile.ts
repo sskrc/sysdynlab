@@ -1,7 +1,7 @@
 import type * as Y from 'yjs';
-import type { Model } from '@webvensim/model';
-import { decodeMdlBytes, parseMdl, writeMdl } from '@webvensim/mdl';
-import { alignIds, applyModelPatch, diffModels, isEmptyPatch } from '@webvensim/edit';
+import type { Model } from '@sysdynlab/model';
+import { decodeMdlBytes, parseMdl, writeMdl } from '@sysdynlab/mdl';
+import { alignIds, applyModelPatch, diffModels, isEmptyPatch } from '@sysdynlab/edit';
 import type { EditorSession } from '../editor/session/collab';
 import { EXTERNAL_ORIGIN, LOAD_ORIGIN, SYSTEM_ORIGIN } from '../editor/session/origins';
 

@@ -1,5 +1,5 @@
-import type { Model, Variable } from '@webvensim/model';
-import type { WebVensimPlugin } from '../registry';
+import type { Model, Variable } from '@sysdynlab/model';
+import type { SysDynLabPlugin } from '../registry';
 
 function definition(v: Variable): string {
   if (v.kind === 'stock') return `INTEG(${v.equation || '0'}, ${v.initial || '?'})`;
@@ -38,7 +38,7 @@ export function modelToMarkdown(model: Model, title: string): string {
   return lines.join('\n') + '\n';
 }
 
-export const markdownDocPlugin: WebVensimPlugin = {
+export const markdownDocPlugin: SysDynLabPlugin = {
   id: 'builtin.markdown-doc',
   name: 'Markdown documentation',
   exporters: [

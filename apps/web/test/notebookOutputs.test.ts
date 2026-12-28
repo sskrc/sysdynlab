@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NotebookOutput } from '@webvensim/model';
+import type { NotebookOutput } from '@sysdynlab/model';
 import { applyCarriageReturns, appendOutput, DOC_MAX_VALUE_CHARS, MAX_STREAM_CHARS, outputsForDoc, type OutputState } from '../src/editor/notebook/outputs';
 import { parseAnsi, stripAnsi } from '../src/editor/notebook/ansi';
 import type { KernelOutput } from '../src/editor/notebook/kernel/protocol';

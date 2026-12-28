@@ -14,8 +14,8 @@ import {
   type SketchElement,
   type Variable,
   type View,
-} from '@webvensim/model';
-import { referencedNames } from '@webvensim/engine';
+} from '@sysdynlab/model';
+import { referencedNames } from '@sysdynlab/engine';
 import { placeElements, transformCurvePoint } from './layout';
 import {
   OP_NAMES,

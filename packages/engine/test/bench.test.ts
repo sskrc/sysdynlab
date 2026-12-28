@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyModel, type Variable } from '@webvensim/model';
+import { createEmptyModel, type Variable } from '@sysdynlab/model';
 import { compile } from '../src';
 
 describe('performance', () => {

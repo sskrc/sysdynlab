@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyModel, type GraphElement, type Model } from '@webvensim/model';
+import { createEmptyModel, type GraphElement, type Model } from '@sysdynlab/model';
 import { SAMPLE_MODELS, parseMdl, writeMdl } from '../src';
 import { normalizeModel } from './helpers';
 

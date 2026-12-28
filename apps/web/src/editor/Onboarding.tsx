@@ -7,7 +7,7 @@ import { useCompact } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { useSessionState } from './session/hooks';
 
-const KEY = 'wv-onboarding-done';
+const KEY = 'sdl-onboarding-done';
 const STEPS = ['stocks', 'variables', 'equations', 'simulate', 'share'] as const;
 /** Steps that tell a phone's user something else (no keyboard, tools below, sheets instead of panels). */
 const TOUCH_BODY = new Set<string>(['stocks', 'variables', 'equations']);

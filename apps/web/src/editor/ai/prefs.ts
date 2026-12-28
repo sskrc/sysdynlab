@@ -13,9 +13,9 @@ interface AiPrefs {
   setSuggestModel(id: string | null): void;
 }
 
-const KEY = 'wv-ai-suggest';
-const CHAT_MODEL_KEY = 'wv-ai-chat-model';
-const SUGGEST_MODEL_KEY = 'wv-ai-suggest-model';
+const KEY = 'sdl-ai-suggest';
+const CHAT_MODEL_KEY = 'sdl-ai-chat-model';
+const SUGGEST_MODEL_KEY = 'sdl-ai-suggest-model';
 
 function read(key: string): string | null {
   try {

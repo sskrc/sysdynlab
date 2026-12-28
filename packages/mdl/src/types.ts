@@ -1,4 +1,4 @@
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 
 export interface MdlWarning {
   /** Stable code usable as i18n key, e.g. `mdl.macro`, `mdl.externalData` */

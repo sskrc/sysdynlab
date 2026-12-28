@@ -7,7 +7,7 @@
  * simulation worker. See docs/EXTENDING.md.
  */
 import { useSyncExternalStore, type ComponentType } from 'react';
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 import i18n from '@/i18n';
 
 /** Text in several UI languages; `en` is the fallback. */
@@ -46,7 +46,7 @@ export interface ResultPanelPlugin {
   component: ComponentType;
 }
 
-export interface WebVensimPlugin {
+export interface SysDynLabPlugin {
   id: string;
   name: string;
   exporters?: ExporterPlugin[];
@@ -56,10 +56,10 @@ export interface WebVensimPlugin {
   translations?: Record<string, Record<string, unknown>>;
 }
 
-let plugins: WebVensimPlugin[] = [];
+let plugins: SysDynLabPlugin[] = [];
 const listeners = new Set<() => void>();
 
-export function registerPlugin(plugin: WebVensimPlugin): () => void {
+export function registerPlugin(plugin: SysDynLabPlugin): () => void {
   plugins = [...plugins.filter((p) => p.id !== plugin.id), plugin];
   for (const [lng, bundle] of Object.entries(plugin.translations ?? {})) {
     i18n.addResourceBundle(lng, 'translation', bundle, true, false);
@@ -71,11 +71,11 @@ export function registerPlugin(plugin: WebVensimPlugin): () => void {
   };
 }
 
-export function getPlugins(): WebVensimPlugin[] {
+export function getPlugins(): SysDynLabPlugin[] {
   return plugins;
 }
 
-export function usePlugins(): WebVensimPlugin[] {
+export function usePlugins(): SysDynLabPlugin[] {
   return useSyncExternalStore(
     (cb) => {
       listeners.add(cb);

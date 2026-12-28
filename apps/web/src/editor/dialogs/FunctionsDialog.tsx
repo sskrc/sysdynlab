@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listFunctions, type FunctionCategory } from '@webvensim/engine';
+import { listFunctions, type FunctionCategory } from '@sysdynlab/engine';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/misc';

@@ -4,7 +4,7 @@ import { createProject, elementCenter, newUserPage } from './helpers';
 // the first start downloads Python (Pyodide) and PySD from the CDNs
 test.describe.configure({ timeout: 360_000 });
 
-test('Python notebook: PySD with the current model, results back in WebVensim, shared outputs', async ({ browser }) => {
+test('Python notebook: PySD with the current model, results back in SysDynLab, shared outputs', async ({ browser }) => {
   const alice = await newUserPage(browser, 'Alice');
   const bob = await newUserPage(browser, 'Bob', 'ja-JP');
   const page = alice.page;
@@ -30,12 +30,12 @@ test('Python notebook: PySD with the current model, results back in WebVensim, s
   await expect(cells.nth(2).getByTestId('cell-outputs').locator('img')).toBeVisible({ timeout: 120_000 });
   await expect(cells.nth(4).getByTestId('cell-outputs').locator('img')).toBeVisible({ timeout: 120_000 });
   await expect(nb.getByTestId('output-error')).toHaveCount(0);
-  // wv.add_run put the PySD runs into WebVensim's graphs
+  // sdl.add_run put the PySD runs into SysDynLab's graphs
   await expect(page.getByText(/was added to the graphs/).first()).toBeVisible();
 
   // a new cell changes the shared model
   await nb.getByTestId('insert-code').last().click();
-  await page.keyboard.type('wv.set_constant("Characteristic Time", 12)\nwv.constants()["Characteristic Time"]');
+  await page.keyboard.type('sdl.set_constant("Characteristic Time", 12)\nsdl.constants()["Characteristic Time"]');
   await page.keyboard.press('Shift+Enter');
   await expect(cells.nth(5).getByTestId('cell-outputs')).toContainText('12.0', { timeout: 60_000 });
 

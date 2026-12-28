@@ -1,10 +1,10 @@
-import { createEmptyModel } from '@webvensim/model';
+import { createEmptyModel } from '@sysdynlab/model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { verifyToken } from '../src/lib/crypto';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let alice: TestUser;
 let bob: TestUser;
 let carol: TestUser;
@@ -191,7 +191,7 @@ describe('snapshots', () => {
 
     // change the live model through the collab layer, then restore
     const { ctx } = server;
-    const { patchEntity } = await import('@webvensim/model');
+    const { patchEntity } = await import('@sysdynlab/model');
     await ctx.collab.mutate(p.id, (doc) => {
       patchEntity(doc, 'variables', 'pop', { initial: '999' });
     });

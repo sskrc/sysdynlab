@@ -641,7 +641,7 @@ function HelpPopover() {
           {API.map((fn) => (
             <div key={fn}>
               <dt>
-                <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-xs">wv.{t(`notebook.api.${fn}.sig`)}</code>
+                <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-xs">sdl.{t(`notebook.api.${fn}.sig`)}</code>
               </dt>
               <dd className="mt-0.5 text-xs text-fg-muted">{t(`notebook.api.${fn}.doc`)}</dd>
             </div>

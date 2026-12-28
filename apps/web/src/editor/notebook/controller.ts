@@ -19,9 +19,9 @@ import {
   type NotebookCellType,
   type NotebookExecution,
   type NotebookOutput,
-} from '@webvensim/model';
-import { isModelPatch } from '@webvensim/edit/patch';
-import { numericLiteral, parseExpression } from '@webvensim/engine';
+} from '@sysdynlab/model';
+import { isModelPatch } from '@sysdynlab/edit/patch';
+import { numericLiteral, parseExpression } from '@sysdynlab/engine';
 import i18n, { currentLanguage } from '@/i18n';
 import { api, type NotebookRunResult } from '@/lib/api';
 import type { EditorSession } from '../session/collab';
@@ -358,7 +358,7 @@ export class NotebookController {
       if (typeof a.value !== 'number' || !Number.isFinite(a.value)) return;
       this.actions.updateVariable(a.varId, { equation: String(a.value) });
     } else if (a.kind === 'applyPatch') {
-      // webvensim.edit(): the same rights as editing in the diagram (one undo step)
+      // sysdynlab.edit(): the same rights as editing in the diagram (one undo step)
       if (this.session.readOnly || !isModelPatch(a.patch)) return;
       this.actions.applyPatch(a.patch);
     } else if (a.kind === 'addRun') {
@@ -376,7 +376,7 @@ export class NotebookController {
     await simSettled();
     const model = this.session.store.getModel();
     const run = useSim.getState().current;
-    // webvensim.edit() draws new variables in the view the user is looking at
+    // sysdynlab.edit() draws new variables in the view the user is looking at
     const info = { projectName: this.projectName(), readOnly: this.session.readOnly, viewId: useUI.getState().viewId };
     const infoKey = JSON.stringify(info);
     const sent = this.sent.get(nbId) ?? {};

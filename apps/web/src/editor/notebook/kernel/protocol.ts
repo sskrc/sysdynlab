@@ -1,5 +1,5 @@
-import type { ModelPatch } from '@webvensim/edit/patch';
-import type { Model, NotebookOutput } from '@webvensim/model';
+import type { ModelPatch } from '@sysdynlab/edit/patch';
+import type { Model, NotebookOutput } from '@sysdynlab/model';
 
 /** Where Pyodide and the extra Python wheels come from (see ./config.ts). */
 export interface KernelConfig {
@@ -15,10 +15,10 @@ export interface KernelConfig {
   interruptBuffer?: SharedArrayBuffer;
 }
 
-/** The editor's state the `webvensim` Python module reads. */
+/** The editor's state the `sysdynlab` Python module reads. */
 export interface KernelContext {
   model?: Model;
-  /** current WebVensim run (null: none) */
+  /** current SysDynLab run (null: none) */
   results?: { time: Float64Array; series: Record<string, Float64Array>; error?: string } | null;
   /** `viewId`: the view the user is looking at (new variables are drawn there) */
   info?: { projectName: string; readOnly: boolean; viewId?: string | null };
@@ -33,7 +33,7 @@ export type KernelOutput =
 /** Something the Python code asked the editor to do. */
 export type KernelAction =
   | { kind: 'setConstant'; varId: string; name: string; value: number }
-  /** editing operations (webvensim.edit) applied to the kernel's copy of the model, as changes for the shared one */
+  /** editing operations (sysdynlab.edit) applied to the kernel's copy of the model, as changes for the shared one */
   | { kind: 'applyPatch'; patch: ModelPatch }
   | { kind: 'addRun'; name: string; color?: string; time: Float64Array; series: Record<string, Float64Array> };
 

@@ -5,7 +5,7 @@ import type { Config, OidcProviderConfig } from '../config';
 import { signToken, verifyToken } from '../lib/crypto';
 import { HttpError } from '../lib/errors';
 
-export const OIDC_COOKIE = 'wv_oidc';
+export const OIDC_COOKIE = 'sdl_oidc';
 const STATE_TTL_S = 10 * 60;
 
 export interface OidcState {

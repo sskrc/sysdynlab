@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
-import * as engine from '@webvensim/engine';
+import * as engine from '@sysdynlab/engine';
 import '@/plugins/engineExtensions';
-import type { Program } from '@webvensim/engine';
+import type { Program } from '@sysdynlab/engine';
 import type { RunData, RunRequest, WorkerRequest, WorkerResponse } from './protocol';
 
 let program: Program | null = null;

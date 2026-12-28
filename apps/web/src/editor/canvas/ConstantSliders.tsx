@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import type { SketchElement } from '@webvensim/model';
+import type { SketchElement } from '@sysdynlab/model';
 import { cn, formatNumber } from '@/lib/utils';
 import { useEditor, usePeers, useSessionState } from '../session/hooks';
 import { useSim } from '../sim/simStore';
@@ -21,7 +21,7 @@ const MAX_LABEL_CHARS = 8;
 const MIN_ZOOM = 0.45;
 
 /**
- * SyntheSim sliders drawn right next to each constant in the diagram.
+ * Live Tuning sliders drawn right next to each constant in the diagram.
  * Moving a slider re-simulates instantly; the model itself is not changed.
  * Values are shared with collaborators unless sharing is turned off (see SimController);
  * a slider somebody else is moving shows their name.
@@ -36,9 +36,9 @@ export function ConstantSliders({
   geoms: Map<string, ElementGeometry>;
   viewport: Viewport;
 }) {
-  const { synthesim, constants, overrides, hasRun, shared } = useSim(
+  const { liveTuning, constants, overrides, hasRun, shared } = useSim(
     useShallow((s) => ({
-      synthesim: s.synthesim,
+      liveTuning: s.liveTuning,
       constants: s.constants,
       overrides: s.overrides,
       hasRun: !!s.current,
@@ -49,14 +49,14 @@ export function ConstantSliders({
   const locked = useSessionState((s) => s.readOnly) && shared;
   const movers = useSliderMovers(shared);
   const sparklines = useUI((s) => s.showSparklines) && hasRun;
-  // scalar constants by variable id (subscripted constants stay in the SyntheSim panel)
+  // scalar constants by variable id (subscripted constants stay in the Live Tuning panel)
   const byVar = useMemo(() => {
     const m = new Map<string, ConstantInfo>();
     for (const c of constants) if (!c.subscripts.length) m.set(c.varId, c);
     return m;
   }, [constants]);
   const z = viewport.zoom;
-  const visible = synthesim && z >= MIN_ZOOM && byVar.size > 0;
+  const visible = liveTuning && z >= MIN_ZOOM && byVar.size > 0;
 
   // placement in diagram coordinates: only depends on the zoom, not on panning
   const layout = useMemo(() => {
@@ -207,7 +207,7 @@ const ConstantSlider = memo(function ConstantSlider({
       }}
       title={
         moverName
-          ? t('synthesim.peerMoving', { name: moverName })
+          ? t('liveTuning.peerMoving', { name: moverName })
           : `${c.name}: ${formatNumber(r.min)} – ${formatNumber(r.max)}`
       }
       // keep the canvas from treating slider drags as diagram interactions
@@ -253,8 +253,8 @@ const ConstantSlider = memo(function ConstantSlider({
           style={labelStyle}
           disabled={locked}
           onClick={() => sim.setOverride(c.key, undefined)}
-          aria-label={t('synthesim.reset')}
-          title={t('synthesim.reset')}
+          aria-label={t('liveTuning.reset')}
+          title={t('liveTuning.reset')}
         >
           <span className="min-w-0 flex-1 text-right">{formatNumber(cur, 3)}</span>
           <RotateCcw className="size-2.5 shrink-0 text-fg-subtle" />

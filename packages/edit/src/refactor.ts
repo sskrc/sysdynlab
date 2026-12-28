@@ -12,8 +12,8 @@ import {
   type SketchElement,
   type Variable,
   type VariableKind,
-} from '@webvensim/model';
-import { renameInEquation } from '@webvensim/engine';
+} from '@sysdynlab/model';
+import { renameInEquation } from '@sysdynlab/engine';
 import { appendTerm, removeTerm } from './terms';
 
 /**

@@ -1,10 +1,10 @@
 import type { PyodideAPI } from 'pyodide';
-import { compile, normalizeKey, numericLiteral, parseExpression, type Program } from '@webvensim/engine';
-import { applyOps, describeModel, diagnose, type LinkMode } from '@webvensim/edit';
-import { writeMdl } from '@webvensim/mdl';
-import { canonicalName, type Model, type SimSettings } from '@webvensim/model';
-import kernelPy from './python/wv_kernel.py?raw';
-import webvensimPy from './python/webvensim.py?raw';
+import { compile, normalizeKey, numericLiteral, parseExpression, type Program } from '@sysdynlab/engine';
+import { applyOps, describeModel, diagnose, type LinkMode } from '@sysdynlab/edit';
+import { writeMdl } from '@sysdynlab/mdl';
+import { canonicalName, type Model, type SimSettings } from '@sysdynlab/model';
+import kernelPy from './python/sdl_kernel.py?raw';
+import sysdynlabPy from './python/sysdynlab.py?raw';
 import blackStubPy from './python/stubs/black.py?raw';
 import type { KernelAction, KernelConfig, KernelContext, KernelFile, KernelOutput, KernelStatus } from './protocol';
 import deps from './python-deps.json';
@@ -23,14 +23,14 @@ interface PyKernelModule {
   complete: PyFn;
 }
 
-const LIB_DIR = '/lib/webvensim';
-const STUB_DIR = '/lib/webvensim-stubs';
+const LIB_DIR = '/lib/sysdynlab';
+const STUB_DIR = '/lib/sysdynlab-stubs';
 const HOME = '/home/pyodide';
-const FONT_PATH = `${HOME}/.webvensim/fonts/font.ttf`;
+const FONT_PATH = `${HOME}/.sysdynlab/fonts/font.ttf`;
 /** Files the user does not need to see in the file list. */
 const HIDDEN = /^\.|\/\./;
 
-/** Column-major simulation results as handed to Python (see `_frame` in webvensim.py). */
+/** Column-major simulation results as handed to Python (see `_frame` in sysdynlab.py). */
 interface FramePayload {
   columns: string[];
   time: Float64Array;
@@ -46,7 +46,7 @@ function toFrame(time: Float64Array, series: Record<string, Float64Array>, error
 }
 
 /**
- * The Python side of a notebook: Pyodide + IPython + the `webvensim` module.
+ * The Python side of a notebook: Pyodide + IPython + the `sysdynlab` module.
  * Platform independent: the Web Worker (./worker.ts) and the tests drive it.
  */
 export class KernelRuntime {
@@ -80,19 +80,19 @@ export class KernelRuntime {
     await py.loadPackage(deps.bootPackages, { messageCallback: (m: string) => this.loadMessage(m), errorCallback: (m: string) => this.loadMessage(m) });
     py.FS.mkdirTree(LIB_DIR);
     py.FS.mkdirTree(STUB_DIR);
-    py.FS.mkdirTree(`${HOME}/.webvensim/fonts`);
-    py.FS.writeFile(`${LIB_DIR}/wv_kernel.py`, kernelPy);
-    py.FS.writeFile(`${LIB_DIR}/webvensim.py`, webvensimPy);
+    py.FS.mkdirTree(`${HOME}/.sysdynlab/fonts`);
+    py.FS.writeFile(`${LIB_DIR}/sdl_kernel.py`, kernelPy);
+    py.FS.writeFile(`${LIB_DIR}/sysdynlab.py`, sysdynlabPy);
     py.FS.writeFile(`${STUB_DIR}/black.py`, blackStubPy);
     const fontData = await font;
     if (fontData) py.FS.writeFile(FONT_PATH, fontData);
-    py.registerJsModule('_wv_bridge', this.bridge());
+    py.registerJsModule('_sdl_bridge', this.bridge());
     py.runPython(`import sys\nsys.path.insert(0, ${JSON.stringify(LIB_DIR)})\nsys.path.append(${JSON.stringify(STUB_DIR)})`);
     if (config.interruptBuffer) {
       this.interrupt = new Uint8Array(config.interruptBuffer);
       py.setInterruptBuffer(this.interrupt);
     }
-    this.k = py.pyimport('wv_kernel') as unknown as PyKernelModule;
+    this.k = py.pyimport('sdl_kernel') as unknown as PyKernelModule;
     this.pythonVersion = String(this.k.init((kind: string, payload: string) => this.emit(kind, payload), fontData ? FONT_PATH : null));
     this.host.status('idle');
   }
@@ -128,7 +128,7 @@ export class KernelRuntime {
     return this.program.program;
   }
 
-  /** Functions of the `_wv_bridge` module used by webvensim.py. */
+  /** Functions of the `_sdl_bridge` module used by sysdynlab.py. */
   private bridge() {
     const need = () => {
       if (!this.model) throw new Error('The model is not available');

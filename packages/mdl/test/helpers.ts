@@ -1,4 +1,4 @@
-import { canonicalName, type Model, type SketchElement } from '@webvensim/model';
+import { canonicalName, type Model, type SketchElement } from '@sysdynlab/model';
 
 const r = (n: number) => Math.round(n);
 

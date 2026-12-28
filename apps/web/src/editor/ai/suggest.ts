@@ -1,6 +1,6 @@
-import { parseExpression, referencedNames } from '@webvensim/engine';
-import { modelContextText } from '@webvensim/edit/model-text';
-import { canonicalName, type Model } from '@webvensim/model';
+import { parseExpression, referencedNames } from '@sysdynlab/engine';
+import { modelContextText } from '@sysdynlab/edit/model-text';
+import { canonicalName, type Model } from '@sysdynlab/model';
 import { useMemo } from 'react';
 import { useEditor, useSessionState } from '../session/hooks';
 import { fetchSuggestion } from './client';

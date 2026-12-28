@@ -20,7 +20,7 @@ vi.stubGlobal('localStorage', {
 });
 
 const { useUI, loadUIPrefs, startPersistingUIPrefs, notebookSplitShown, setCompactLayout } = await import('../src/editor/state/uiStore');
-const PREFS = 'wv-editor-prefs-v2';
+const PREFS = 'sdl-editor-prefs-v2';
 const prefs = () => JSON.parse(storage.get(PREFS) ?? '{}') as Record<string, unknown>;
 
 beforeEach(() => {
@@ -38,7 +38,7 @@ describe('panels on a phone', () => {
     expect(useUI.getState()).toMatchObject({ rightOpen: true, bottomOpen: false });
     useUI.getState().set({ bottomOpen: true });
     expect(useUI.getState()).toMatchObject({ rightOpen: false, bottomOpen: true });
-    // both at once (SyntheSim): the side panel
+    // both at once (Live Tuning): the side panel
     useUI.getState().set({ rightOpen: false, bottomOpen: false });
     useUI.getState().set({ rightOpen: true, bottomOpen: true });
     expect(useUI.getState()).toMatchObject({ rightOpen: true, bottomOpen: false });

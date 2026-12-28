@@ -5,8 +5,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
+// @ts-expect-error a plain script without types
+import { thirdPartyLicenses } from './scripts/third-party-licenses.mjs';
 
-const API_TARGET = process.env.WV_API_URL ?? 'http://localhost:4000';
+const API_TARGET = process.env.SDL_API_URL ?? 'http://localhost:4000';
 /** Listen address, e.g. WEB_HOST=0.0.0.0 to open the app from other machines. Default: localhost only. */
 const HOST = process.env.WEB_HOST || undefined;
 /**
@@ -27,7 +29,7 @@ const EXTRA_HOSTS = (process.env.EXTRA_ORIGINS ?? '')
 function precompress(): Plugin {
   let watch = false;
   return {
-    name: 'webvensim:precompress',
+    name: 'sysdynlab:precompress',
     apply: 'build',
     configResolved(config) {
       watch = !!config.build.watch;
@@ -46,15 +48,26 @@ function precompress(): Plugin {
   };
 }
 
+/** Puts the licenses of the bundled packages next to the files that contain them. */
+function licenses(): Plugin {
+  return {
+    name: 'sysdynlab:licenses',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'LICENSES.txt', source: thirdPartyLicenses() });
+    },
+  };
+}
+
 /** Cross-origin isolation for the notebook kernel (see apps/server/src/static.ts). */
 const ISOLATION_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
 };
 
-/** WebVensim's version for the embedded editor's `wv:ready` (the release workflow sets it from the tag). */
+/** SysDynLab's version for the embedded editor's `sdl:ready` (the release workflow sets it from the tag). */
 function version(): string {
-  if (process.env.WEBVENSIM_VERSION) return process.env.WEBVENSIM_VERSION;
+  if (process.env.SYSDYNLAB_VERSION) return process.env.SYSDYNLAB_VERSION;
   return (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 }
 
@@ -68,9 +81,9 @@ function version(): string {
 export default defineConfig(({ mode }) => {
   const embed = mode === 'embed';
   return {
-    plugins: [react(), tailwindcss(), ...(embed ? [] : [precompress()])],
+    plugins: [react(), tailwindcss(), licenses(), ...(embed ? [] : [precompress()])],
     base: embed ? './' : '/',
-    define: { __WEBVENSIM_VERSION__: JSON.stringify(version()) },
+    define: { __SYSDYNLAB_VERSION__: JSON.stringify(version()) },
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

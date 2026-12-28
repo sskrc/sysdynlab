@@ -1,5 +1,5 @@
-import { canonicalName, sortedViews, type LookupTable, type Model } from '@webvensim/model';
-import { checkSketch, compile, type Diagnostic } from '@webvensim/engine';
+import { canonicalName, sortedViews, type LookupTable, type Model } from '@sysdynlab/model';
+import { checkSketch, compile, type Diagnostic } from '@sysdynlab/engine';
 
 /** A problem of the model, in a compact form for scripts and AI assistants. */
 export interface Problem {

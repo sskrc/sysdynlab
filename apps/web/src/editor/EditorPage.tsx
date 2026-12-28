@@ -115,7 +115,7 @@ export interface EditorShellProps {
 
 /**
  * The editor around one session: the controllers, the context and the layout. Shared by the
- * WebVensim app (a project on the server) and the embedded editor (a file of another application).
+ * SysDynLab app (a project on the server) and the embedded editor (a file of another application).
  */
 export function EditorShell({ project, features, createSession, onSession }: EditorShellProps) {
   const [ctx, setCtx] = useState<EditorContextValue | null>(null);

@@ -1,12 +1,12 @@
 import type { AddressInfo } from 'node:net';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
-import { yDocToModel, type Model } from '@webvensim/model';
+import { yDocToModel, type Model } from '@sysdynlab/model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let alice: TestUser;
 let bob: TestUser;
 let token: string;

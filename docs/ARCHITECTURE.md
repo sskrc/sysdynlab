@@ -1,19 +1,19 @@
-# WebVensim architecture
+# SysDynLab architecture
 
-WebVensim is a collaborative, browser-based system dynamics modeling tool with
-Vensim-level functionality (stock & flow diagrams, causal loop diagrams,
-equations, simulation, analysis) and Vensim `.mdl` import/export.
+SysDynLab is a collaborative, browser-based system dynamics modeling tool: stock
+& flow diagrams, causal loop diagrams, equations, simulation and analysis, with
+import and export of Vensim `.mdl` files.
 
 ## Repository layout (pnpm monorepo, TypeScript everywhere)
 
 | Path | Package | Purpose |
 |------|---------|---------|
-| `packages/model`  | `@webvensim/model`  | Model schema (types), name rules, Y.Doc <-> JSON mapping. No other deps than `yjs`. |
-| `packages/engine` | `@webvensim/engine` | Equation parser, compiler, simulator (Euler/RK2/RK4), builtin functions, subscripts, units check, analysis (causes/uses/loops), sensitivity analysis. Isomorphic (browser Web Worker + Node). |
-| `packages/mdl`    | `@webvensim/mdl`    | Vensim `.mdl` parser -> `Model`, and `Model` -> `.mdl` writer. |
-| `packages/edit`   | `@webvensim/edit`   | Model editing shared by the editor and the API: refactorings (rename, delete with cascades, kind changes), name-based editing operations with automatic diagram layout and arrows, model diff -> Y.Doc patch, diagnosis and summaries for scripts/AI. |
-| `apps/server`     | `@webvensim/server` | Fastify REST API, auth (local + OIDC/Authentik), PostgreSQL (Drizzle; PGlite fallback for dev), Hocuspocus (Yjs) collaboration WebSocket, snapshots, MCP server for AI assistants, Agent Skill / Python client downloads. Serves the built SPA in production. |
-| `apps/web`        | `@webvensim/web`    | React SPA (Vite, Tailwind, Radix, CodeMirror, ECharts, i18next). |
+| `packages/model`  | `@sysdynlab/model`  | Model schema (types), name rules, Y.Doc <-> JSON mapping. No other deps than `yjs`. |
+| `packages/engine` | `@sysdynlab/engine` | Equation parser, compiler, simulator (Euler/RK2/RK4), builtin functions, subscripts, units check, analysis (causes/uses/loops), sensitivity analysis. Isomorphic (browser Web Worker + Node). |
+| `packages/mdl`    | `@sysdynlab/mdl`    | Vensim `.mdl` parser -> `Model`, and `Model` -> `.mdl` writer. |
+| `packages/edit`   | `@sysdynlab/edit`   | Model editing shared by the editor and the API: refactorings (rename, delete with cascades, kind changes), name-based editing operations with automatic diagram layout and arrows, model diff -> Y.Doc patch, diagnosis and summaries for scripts/AI. |
+| `apps/server`     | `@sysdynlab/server` | Fastify REST API, auth (local + OIDC/Authentik), PostgreSQL (Drizzle; PGlite fallback for dev), Hocuspocus (Yjs) collaboration WebSocket, snapshots, MCP server for AI assistants, Agent Skill / Python client downloads. Serves the built SPA in production. |
+| `apps/web`        | `@sysdynlab/web`    | React SPA (Vite, Tailwind, Radix, CodeMirror, ECharts, i18next). |
 | `deploy/`         | – | Docker Compose (app + postgres, optional Authentik profile + blueprint). |
 
 Workspace packages are consumed as TypeScript source (`"main": "src/index.ts"`),
@@ -42,11 +42,11 @@ See `packages/model/src/types.ts` — it is the contract. Key points:
 `putEntity`, `patchEntity`, `deleteEntity`, `replaceDocContent`,
 `encodeModel`, `decodeModel`.
 
-`doc.getMap('synthesim')` (`getSharedSlidersMap`) holds the SyntheSim slider
+`doc.getMap('liveTuning')` (`getSharedSlidersMap`) holds the Live Tuning slider
 values shared by everybody who has the project open (constant key → number).
 They override constants in the editors' simulations but are not part of the
 `Model` (not exported, not in the undo history). Each user can switch to
-private slider values in the SyntheSim panel (`wv-synthesim-sync` in
+private slider values in the Live Tuning panel (`sdl-live-tuning-sync` in
 localStorage); viewers follow the shared values but cannot change them.
 
 `doc.getMap('notebooks')` holds the project's Python notebooks (see
@@ -54,14 +54,14 @@ localStorage); viewers follow the shared values but cannot change them.
 cells: Y.Map<cell id, { type, order, source: Y.Text, outputs, executionCount, execution }> }`.
 Cell sources are `Y.Text` (edited together through y-codemirror.next), cells are
 ordered by a fractional `order`, and outputs use the nbformat 4 structure (lossless
-`.ipynb` import/export). Like the SyntheSim map they are not part of the `Model`:
+`.ipynb` import/export). Like the Live Tuning map they are not part of the `Model`:
 not exported to `.mdl`, untouched by snapshot restores, copied by "duplicate".
 
 ## Python notebooks (`apps/web/src/editor/notebook`)
 
 Python runs in the browser, not on the server: every user who runs a cell uses
 their own kernel, a Web Worker with [Pyodide](https://pyodide.org) (CPython in
-WebAssembly, `kernel/worker.ts`) and an IPython shell (`kernel/python/wv_kernel.py`)
+WebAssembly, `kernel/worker.ts`) and an IPython shell (`kernel/python/sdl_kernel.py`)
 — magics, `display()`, inline matplotlib (with a Japanese font), completion,
 colored tracebacks, `%pip install` through micropip. Outputs stream to the page,
 are shown at once and written into the shared document (throttled; very large
@@ -71,14 +71,14 @@ values stay local), so collaborators see them without running anything.
 |---|---|
 | `controller.ts` | `NotebookController`: notebook/cell edits (own undo manager), one kernel per notebook, execution queue, local vs. shared outputs, requests from Python (`set_constant`, `add_run`) |
 | `kernel/KernelClient.ts`, `kernel/protocol.ts` | main-thread handle of the worker; interrupt through a `SharedArrayBuffer` (needs cross-origin isolation) |
-| `kernel/runtime.ts` | the kernel itself (platform independent, tested in Node): package loading, PySD install, the `_wv_bridge` module (model → `.mdl` via `@webvensim/mdl`, simulations via `@webvensim/engine`) |
-| `kernel/python/webvensim.py` | the `wv` module users call (`pysd_model`, `results`, `simulate`, `constants`, `variables`, `add_run`, `set_constant`, `save_mdl`, ...) |
+| `kernel/runtime.ts` | the kernel itself (platform independent, tested in Node): package loading, PySD install, the `_sdl_bridge` module (model → `.mdl` via `@sysdynlab/mdl`, simulations via `@sysdynlab/engine`) |
+| `kernel/python/sysdynlab.py` | the `sdl` module users call (`pysd_model`, `results`, `simulate`, `constants`, `variables`, `add_run`, `set_constant`, `save_mdl`, ...) |
 | `kernel/config.ts`, `kernel/python-deps.json` | pinned Pyodide/PySD versions; CDN by default, `/python/` when `scripts/vendor-python.mjs` copied them into the app |
 | `NotebookView.tsx`, `NotebookCell.tsx`, `CellEditor.tsx`, `Outputs.tsx` | UI: Jupyter-like keys, collaborative CodeMirror cells, sanitized rich output |
 
 PySD 3.14 needs a few pure-Python wheels besides Pyodide's packages (installed
 with `deps=False`; `black`, used only to format generated code, is a stub). The
-model reaches PySD through our `.mdl` writer; `pnpm --filter @webvensim/web test kernel`
+model reaches PySD through our `.mdl` writer; `pnpm --filter @sysdynlab/web test kernel`
 runs the kernel, PySD and the starter notebook with a real Pyodide when
 `fixtures-external/pyodide-cache` exists.
 
@@ -88,7 +88,7 @@ sanitized. Notebook code runs with the page's origin, so the API ignores the
 session cookie unless the request also carries the session's proof (see
 *Authentication*), which a Web Worker cannot read.
 
-## Engine API (`@webvensim/engine`)
+## Engine API (`@sysdynlab/engine`)
 
 ```ts
 // Parsing / text utilities (used by the editor)
@@ -116,7 +116,7 @@ interface Diagnostic {
 }
 interface Program {
   outputs: OutputInfo[];            // one per scalar series: { key: 'Population[north]', varId, name, subscripts: string[], kind, units }
-  constants: ConstantInfo[];        // tunable constants: { name, key, varId, value, range? } (SyntheSim sliders, sensitivity)
+  constants: ConstantInfo[];        // tunable constants: { name, key, varId, value, range? } (Live Tuning sliders, sensitivity)
   run(opts?: RunOptions): SimResult;
 }
 interface RunOptions {
@@ -148,7 +148,7 @@ code uses `new Function`, so a Content-Security-Policy must allow `'unsafe-eval'
 
 ## REST API (`apps/server`, prefix `/api`)
 
-All bodies JSON. Auth by session cookie `wv_session` (httpOnly, SameSite=Lax).
+All bodies JSON. Auth by session cookie `sdl_session` (httpOnly, SameSite=Lax).
 Errors: `{ error: { code: string, message: string } }` with proper HTTP status.
 
 ### Auth
@@ -166,9 +166,9 @@ Errors: `{ error: { code: string, message: string } }` with proper HTTP status.
 | GET  | `/api/users/me/tokens` | browser session only | `{ tokens: ApiToken[] }` |
 | POST | `/api/users/me/tokens` | `{ name, expiresInDays?, readOnly? }` (browser session only) | `{ token, info }` — token shown once |
 | DELETE | `/api/users/me/tokens/:id` | browser session only | `{ ok }` |
-| GET  | `/api/users/me/editors` | — | `{ editors: OpenEditor[] }` — what the user has open in WebVensim, most recently used window first (see *What the user has open*) |
+| GET  | `/api/users/me/editors` | — | `{ editors: OpenEditor[] }` — what the user has open in SysDynLab, most recently used window first (see *What the user has open*) |
 
-Scripts authenticate with `Authorization: Bearer wvt_...` (personal API token) instead of the cookie.
+Scripts authenticate with `Authorization: Bearer sdlt_...` (personal API token) instead of the cookie.
 `ApiToken = { id, name, prefix, readOnly, createdAt, lastUsedAt, expiresAt }`. A read-only token may only
 make GET requests and `POST …/simulate`, `POST …/edit` with `dryRun`, and `POST /api/mcp` (reading tools);
 anything else is `403 read_only_token`.
@@ -211,8 +211,8 @@ anything else is `403 read_only_token`.
 | POST   | `/api/projects/:id/notebooks/:nb/run` | `{ cellIds?, timeoutSeconds? }` (editor+) | outputs from the user's browser (see *Notebook runs*) |
 | POST   | `/api/notebook-runs/:rid/claim`, `/api/notebook-runs/:rid/result` | browser session | the editor's side of a notebook run |
 | POST   | `/api/mcp` | JSON-RPC (Model Context Protocol) | see *MCP server* below |
-| GET    | `/api/integrations/skill.zip`, `/api/integrations/webvensim.py` | public | Agent Skill / Python client for this server |
-| POST   | `/api/integrations/skill.zip`, `/api/integrations/webvensim.py` | `{ token }` (browser session; one of the user's tokens) | the same with the token written into the script (`Cache-Control: no-store`) |
+| GET    | `/api/integrations/skill.zip`, `/api/integrations/sysdynlab.py` | public | Agent Skill / Python client for this server |
+| POST   | `/api/integrations/skill.zip`, `/api/integrations/sysdynlab.py` | `{ token }` (browser session; one of the user's tokens) | the same with the token written into the script (`Cache-Control: no-store`) |
 
 ```ts
 type Role = 'owner' | 'editor' | 'viewer';
@@ -232,7 +232,7 @@ Additions implemented by the server (all backwards compatible):
 - removing a member or changing a role closes/downgrades their live WebSocket connection
 - state-changing requests with an `Origin` other than `PUBLIC_URL` (or `EXTRA_ORIGINS`) get `403 csrf_rejected`
 
-### Editing operations (`@webvensim/edit`)
+### Editing operations (`@sysdynlab/edit`)
 
 `EditOp` (`packages/edit/src/ops.ts`, zod schemas with descriptions) addresses variables by
 name: `addVariable`, `updateVariable`, `renameVariable`, `deleteVariable`, `connectFlow`,
@@ -241,7 +241,7 @@ name: `addVariable`, `updateVariable`, `renameVariable`, `deleteVariable`, `conn
 `updateDimension`, `deleteDimension`, `setScenario`, `deleteScenario`. `applyOps(model, ops)`
 validates them (strict objects: unknown fields are errors), applies them to a copy, draws the
 arrows of changed equations, places new elements (`layout.ts`: stocks in rows, pipes routed
-around obstacles, auxiliaries next to related variables, room for SyntheSim sliders and
+around obstacles, auxiliaries next to related variables, room for Live Tuning sliders and
 sparklines) and returns the result with a `ModelPatch`. The server writes the patch inside
 `collab.mutate` (computed from the live document in the same synchronous step), notifies the
 open editors (`model-edited` stateless message → toast) and, at most every 10 minutes per
@@ -278,7 +278,7 @@ later than when the server heard of it. The page, for its part, publishes its ow
 client sends one for it, instead of adopting it. `apps/server/src/projects/openEditors.ts` turns the windows
 into project, view and notebook names and selected variables for MCP `get_current_context`,
 `GET /api/users/me/editors` and the skill's `context` command; edits (`editProject`) and the notebook
-kernel (`wv.edit`) pass the view to the operations as their `defaultView`.
+kernel (`sdl.edit`) pass the view to the operations as their `defaultView`.
 
 ### Notebook runs
 
@@ -321,7 +321,7 @@ Hocuspocus `token`. Viewers get a read-only connection. Awareness state:
 
 ```ts
 { user: { id, name, color }, view?: string, cursor?: { x, y } | null, selection?: string[], editing?: string /* varId */,
-  slider?: string /* constant key of the shared SyntheSim slider being moved */ }
+  slider?: string /* constant key of the shared Live Tuning slider being moved */ }
 ```
 
 The server persists the document (debounced) into `projects.ydoc` and keeps
@@ -340,12 +340,12 @@ the editor shows nothing of it (the embedded editor never has it: `EditorFeature
   `tool_calls`, `done`, `error`) and `POST /api/ai/suggest` (one predicted expression).
   Limits: per user and hour, and `AI_REQUESTS_PER_HOUR` for all users together (accounts are free
   where registration is open), counted only for requests the server would answer.
-- The server writes the instructions and offers the tools of `@webvensim/edit/assistant`
+- The server writes the instructions and offers the tools of `@sysdynlab/edit/assistant`
   (`get_variables`, `edit_model` — the editing operations of `ops.ts` —, `simulate`,
   `analyze_loops`, `list_functions`; viewers do not get `edit_model`). **The browser runs the
   tools** on the open model and sends their results with the next request: `edit_model` is
   `applyOps` + `EditorActions.applyPatch`, i.e. one undo step of the user, like the notebooks'
-  `wv.edit()`. The model reaches the language model as compact text (`modelContextText`).
+  `sdl.edit()`. The model reaches the language model as compact text (`modelContextText`).
 - Predictions are CodeMirror "ghost text" (`ai/ghost.ts`) in the inspector's equation and initial
   value fields: asked for after a pause with the cursor at the end, never part of the document
   until Tab (or a tap) accepts them; the editor drops predictions that do not parse or use names
@@ -359,13 +359,13 @@ the editor shows nothing of it (the embedded editor never has it: `EditorFeature
 - Local accounts (email + password, argon2id). Can be disabled (`AUTH_LOCAL=false`).
 - OIDC providers configured by env (`OIDC_PROVIDERS` JSON or `OIDC_<ID>_*`).
   Authentik is the reference IdP; Google login is configured *in Authentik* as a
-  source, so WebVensim only speaks OIDC to Authentik. A direct Google OIDC
+  source, so SysDynLab only speaks OIDC to Authentik. A direct Google OIDC
   provider also works with the same mechanism.
 - Users are matched by `(provider, subject)`; on first login an existing local
   user with the same verified email is linked.
-- Session proof: besides the httpOnly `wv_session` cookie the server sets a
-  readable `wv_csrf` cookie (an HMAC of the session token). Requests authenticated
-  by the session cookie must echo it in the `X-WV-CSRF` header (never in the URL: the
+- Session proof: besides the httpOnly `sdl_session` cookie the server sets a
+  readable `sdl_csrf` cookie (an HMAC of the session token). Requests authenticated
+  by the session cookie must echo it in the `X-SDL-CSRF` header (never in the URL: the
   page reads the event stream `/api/events` with fetch, not EventSource); otherwise
   they are treated as anonymous. Only the
   page can read the cookie — not Python running in a notebook's Web Worker. API
@@ -378,12 +378,12 @@ the editor shows nothing of it (the embedded editor never has it: `EditorFeature
 
 | Path | Purpose |
 |---|---|
-| `editor/session/` | `EditorSession` (Y.Doc, model snapshot, connection state, presence) with `CollabSession` (a project on the server, through Hocuspocus) and `LocalSession` (a document in the page, for the embedded editor); `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo; refactorings and patches from `@webvensim/edit`), transaction `origins`, hooks |
+| `editor/session/` | `EditorSession` (Y.Doc, model snapshot, connection state, presence) with `CollabSession` (a project on the server, through Hocuspocus) and `LocalSession` (a document in the page, for the embedded editor); `ModelStore` (incremental immutable snapshot), `EditorActions` (all mutations, per-user undo; refactorings and patches from `@sysdynlab/edit`), transaction `origins`, hooks |
 | `editor/features.ts` | `EditorFeatures`: what the editor shows besides the model (server features, notebooks, language/theme menus, tour); `APP_FEATURES` / `EMBED_FEATURES` |
-| `embed/` | The editor for other applications (`embed.html`, `pnpm build:embed`): `EmbedApp` (one file at a time over `postMessage`), `EmbeddedFile` (dirty state, save, changes made elsewhere as patches), `protocol.ts` (`wv-embed/1`). See docs/EMBEDDING.md |
+| `embed/` | The editor for other applications (`embed.html`, `pnpm build:embed`): `EmbedApp` (one file at a time over `postMessage`), `EmbeddedFile` (dirty state, save, changes made elsewhere as patches), `protocol.ts` (`sdl-embed/1`). See docs/EMBEDDING.md |
 | `editor/canvas/` | SVG diagram editor: geometry (arcs through a control point, orthogonal pipe routing), nodes, tools, inline editor, context menu, remote cursors; touch gestures (two-finger pinch/pan, long press for the menu or an area, double tap, a wider hit area for fingers) and the phone's selection bar |
 | `lib/media.ts` | `useCompact()` (`COMPACT_QUERY`: phones and small windows) and `useCoarsePointer()`. Compact, `EditorLayout` shows the diagram or a notebook alone, the tools in a row at the bottom, and the side and results panels as sheets, one at a time (opening one closes the other, see `uiStore`), below the diagram or — a phone on its side — next to it; the top bar keeps undo and run and moves the rest into its menu. The compact layout always starts with the diagram alone (`setCompactLayout` keeps the large layout's panels for when the window is large again), and its sheets are not saved over the large layout's preferences. In a low window of the large layout the tool column becomes a row and the results panel takes at most half of the height |
-| `editor/inspector/` | Variable inspector (CodeMirror equation editor with completion/lint, lookup editor), model panel, SyntheSim |
+| `editor/inspector/` | Variable inspector (CodeMirror equation editor with completion/lint, lookup editor), model panel, Live Tuning |
 | `editor/results/` | ECharts graphs, table, causes strip, runs, sensitivity, optimization |
 | `editor/analysis/` | Check, causes/uses trees, loops, units, equation document |
 | `editor/sim/` | Worker protocol, worker, `SimController` (debounced compile, auto-run, scenarios) |
@@ -409,6 +409,6 @@ the editor shows nothing of it (the embedded editor never has it: `EditorFeature
 - Web: a plugin registry (`apps/web/src/plugins`) for result panels,
   exporters/importers and translations. See `docs/EXTENDING.md`.
 - Embedding: the editor runs without the server in a frame of another application
-  (`embed.html`, protocol `wv-embed/1`, released as `webvensim-embed.tar.gz`; docs/EMBEDDING.md).
+  (`embed.html`, protocol `sdl-embed/1`, released as `sysdynlab-embed.tar.gz`; docs/EMBEDDING.md).
 - Server: REST API (`/edit`, `/simulate`, …), MCP server for AI assistants, Agent Skill and a
   Python client allow headless use from scripts and AI agents (`docs/EXTENDING.md` §5).

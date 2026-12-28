@@ -1,5 +1,5 @@
-import type { Connector, FlowElement, SketchElement } from '@webvensim/model';
-import { DEFAULT_SIZES } from '@webvensim/model';
+import type { Connector, FlowElement, SketchElement } from '@sysdynlab/model';
+import { DEFAULT_SIZES } from '@sysdynlab/model';
 import { layoutLabel, type LabelLayout } from './text';
 
 export interface Pt {
@@ -329,7 +329,7 @@ export function connectorGeometry(from: Shape, to: Shape, curvePt?: Pt | null): 
 }
 
 /** Re-expresses a connector's control point when its endpoints move (shared with the editing API). */
-export { transformCurvePoint } from '@webvensim/edit/layout';
+export { transformCurvePoint } from '@sysdynlab/edit/layout';
 
 /* ------------------------------------------------------------------------ */
 /* Flow pipes                                                                */

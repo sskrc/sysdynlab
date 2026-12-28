@@ -7,7 +7,7 @@ import {
   sortedCellMaps,
   type NotebookCell,
   type NotebookMeta,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 
 /** A cell without its source (the source is a Y.Text edited in place, see CellEditor). */
 export type CellMeta = Omit<NotebookCell, 'source'>;

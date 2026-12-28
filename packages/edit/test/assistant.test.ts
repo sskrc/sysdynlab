@@ -1,4 +1,4 @@
-import { createEmptyModel, type Model } from '@webvensim/model';
+import { createEmptyModel, type Model } from '@sysdynlab/model';
 import { describe, expect, it } from 'vitest';
 import { applyOps } from '../src/apply';
 import { ASSISTANT_WRITE_TOOLS, assistantTools } from '../src/assistant';

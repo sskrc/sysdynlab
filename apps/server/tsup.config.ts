@@ -11,5 +11,5 @@ export default defineConfig({
   splitting: true,
   // Workspace packages are TypeScript sources: bundle them. Everything in
   // package.json "dependencies" stays external and is installed at runtime.
-  noExternal: [/^@webvensim\//],
+  noExternal: [/^@sysdynlab\//],
 });

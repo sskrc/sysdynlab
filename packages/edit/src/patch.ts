@@ -10,7 +10,7 @@ import {
   putEntity,
   type EntityCollection,
   type Model,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 
 /**
  * The difference between two versions of a model, as field-level changes.

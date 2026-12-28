@@ -1,6 +1,6 @@
-import { describeModel, diagnose } from '@webvensim/edit';
-import { writeMdl } from '@webvensim/mdl';
-import { createEmptyModel, encodeModel, type Model } from '@webvensim/model';
+import { describeModel, diagnose } from '@sysdynlab/edit';
+import { writeMdl } from '@sysdynlab/mdl';
+import { createEmptyModel, encodeModel, type Model } from '@sysdynlab/model';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -104,7 +104,7 @@ export function registerProjectRoutes(app: FastifyInstance, ctx: AppContext) {
     return { projects: await listProjectSummaries(db, user.id) };
   });
 
-  /** What the user has open in WebVensim (project, view or notebook, selection), most recently used window first. */
+  /** What the user has open in SysDynLab (project, view or notebook, selection), most recently used window first. */
   app.get('/api/users/me/editors', async (req) => {
     const user = requireUser(req);
     return { editors: await openEditors(ctx, user.id) };
@@ -197,7 +197,7 @@ export function registerProjectRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ...describeModel(model), diagnosis: diagnose(model) };
   });
 
-  /** Edits the model with operations (see @webvensim/edit). `dryRun` only checks them. */
+  /** Edits the model with operations (see @sysdynlab/edit). `dryRun` only checks them. */
   app.post<{ Params: { id: string } }>('/api/projects/:id/edit', async (req) => {
     const user = requireUser(req);
     const id = parseUuid(req.params.id, 'project_not_found');

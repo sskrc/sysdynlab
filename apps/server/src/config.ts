@@ -9,7 +9,7 @@ const oidcProviderSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/i, 'provider id must be alphanumeric'),
   /** Button label, e.g. "Authentik" or "Google" */
   name: z.string().min(1),
-  /** Browser-facing issuer URL, e.g. http://localhost:9000/application/o/webvensim/ */
+  /** Browser-facing issuer URL, e.g. http://localhost:9000/application/o/sysdynlab/ */
   issuer: z.string().url(),
   clientId: z.string().min(1),
   clientSecret: z.string().optional(),
@@ -91,7 +91,7 @@ export interface Config {
   ai?: AiRouterConfig;
 }
 
-const DEV_SECRET = 'webvensim-dev-secret-change-me-0123456789abcdef';
+const DEV_SECRET = 'sysdynlab-dev-secret-change-me-0123456789abcdef';
 
 export function loadConfig(env: Record<string, string | undefined> = process.env, warn = console.warn): Config {
   const parsed = envSchema.safeParse(env);
@@ -109,6 +109,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   } else if (sessionSecret.length < 32) {
     if (isProduction) throw new Error('SESSION_SECRET must be at least 32 characters');
     warn('[config] SESSION_SECRET is shorter than 32 characters');
+  } else if (isProduction && (sessionSecret === DEV_SECRET || /^change-me/i.test(sessionSecret))) {
+    // the value of deploy/.env.example is public: anyone could sign with it
+    throw new Error('SESSION_SECRET is still the example value: generate one with `openssl rand -base64 48`');
   }
 
   let oidcProviders: OidcProviderConfig[] = [];

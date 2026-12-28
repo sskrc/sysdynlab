@@ -53,7 +53,7 @@ test('arrows can be drawn by clicking the source and then the target', async ({ 
   await expect(page.locator('[data-hit="connector"]')).toHaveCount(before + 1);
 });
 
-test('SyntheSim is on by default with sliders right next to constants', async ({ page }) => {
+test('Live Tuning is on by default with sliders right next to constants', async ({ page }) => {
   const thumb = page.locator('svg.touch-none ~ div').getByRole('slider', { name: 'carrying capacity' });
   await expect(thumb).toBeVisible();
   // the slider sits just below the variable

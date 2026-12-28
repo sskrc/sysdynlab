@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Connector, LabelPosition, Polarity, SketchElement } from '@webvensim/model';
+import type { Connector, LabelPosition, Polarity, SketchElement } from '@sysdynlab/model';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/input';
 import { EmptyState, SegmentedControl, Switch } from '@/components/ui/misc';

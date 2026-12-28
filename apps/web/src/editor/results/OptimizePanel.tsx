@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
-import { newId } from '@webvensim/model';
-import type { Objective, OptimizeParam, OptimizeResult } from '@webvensim/engine';
+import { newId } from '@sysdynlab/model';
+import type { Objective, OptimizeParam, OptimizeResult } from '@sysdynlab/engine';
 import { Button } from '@/components/ui/button';
 import { EmptyState, SegmentedControl } from '@/components/ui/misc';
 import { formatNumber, SERIES_COLORS } from '@/lib/utils';
@@ -100,12 +100,12 @@ export function OptimizePanel() {
   const saveScenario = () => {
     if (!result) return;
     actions.saveScenario({ id: newId('s'), name: `${t('opt.best')} (${formatNumber(result.value)})`, overrides: result.best, color: SERIES_COLORS[4] });
-    toast.success(t('synthesim.scenarioSaved'));
+    toast.success(t('liveTuning.scenarioSaved'));
   };
-  const tryInSynthesim = () => {
+  const tryInLiveTuning = () => {
     if (!result) return;
     useSim.setState({ overrides: { ...useSim.getState().overrides, ...result.best } });
-    sim.setSynthesim(true);
+    sim.setLiveTuning(true);
   };
   const applyToModel = () => {
     if (!result) return;
@@ -116,7 +116,7 @@ export function OptimizePanel() {
         if (c && !key.includes('[') && m.variables[c.varId]) actions.updateVariable(c.varId, { equation: String(Number(value.toPrecision(8))) });
       }
     });
-    toast.success(t('synthesim.applied'));
+    toast.success(t('liveTuning.applied'));
   };
 
   const unused = constants.filter((c) => !rows.some((r) => r.key === c.key));
@@ -266,9 +266,9 @@ export function OptimizePanel() {
               </tbody>
             </table>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={tryInSynthesim}>
+              <Button size="sm" variant="outline" onClick={tryInLiveTuning}>
                 <Zap />
-                SyntheSim
+                {t('panels.liveTuning')}
               </Button>
               <Button size="sm" variant="outline" onClick={saveScenario} disabled={readOnly}>
                 <Save />

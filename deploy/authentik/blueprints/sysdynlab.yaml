@@ -1,25 +1,25 @@
 # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
 #
-# WebVensim <-> Authentik integration (mounted to /blueprints/custom).
+# SysDynLab <-> Authentik integration (mounted to /blueprints/custom).
 #
 # Creates
-#   * an OAuth2/OpenID Connect provider "WebVensim" (confidential client)
-#   * the application "webvensim"
-#       -> issuer: <authentik URL>/application/o/webvensim/
+#   * an OAuth2/OpenID Connect provider "SysDynLab" (confidential client)
+#   * the application "sysdynlab"
+#       -> issuer: <authentik URL>/application/o/sysdynlab/
 #   * optionally (when GOOGLE_CLIENT_ID is set) a Google OAuth source and adds
-#     its button to the default login page, so users can log in to WebVensim
+#     its button to the default login page, so users can log in to SysDynLab
 #     with their Google account via Authentik.
 #
 # Environment variables (set on the authentik server *and* worker containers):
-#   WEBVENSIM_PUBLIC_URL          browser URL of WebVensim, e.g. http://localhost:4000
-#   WEBVENSIM_OIDC_CLIENT_ID      e.g. webvensim
-#   WEBVENSIM_OIDC_CLIENT_SECRET  long random string (same value as in WebVensim)
+#   SYSDYNLAB_PUBLIC_URL          browser URL of SysDynLab, e.g. http://localhost:4000
+#   SYSDYNLAB_OIDC_CLIENT_ID      e.g. sysdynlab
+#   SYSDYNLAB_OIDC_CLIENT_SECRET  long random string (same value as in SysDynLab)
 #   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   optional Google OAuth client
 version: 1
 metadata:
-  name: WebVensim
+  name: SysDynLab
   labels:
-    blueprints.goauthentik.io/description: OAuth2/OIDC provider and application for WebVensim (and optional Google source)
+    blueprints.goauthentik.io/description: OAuth2/OIDC provider and application for SysDynLab (and optional Google source)
 entries:
   # Make sure everything referenced below exists before this blueprint is applied.
   - model: authentik_blueprints.metaapplyblueprint
@@ -55,9 +55,9 @@ entries:
 
   # ------------------------------------------------------------------ provider
   - model: authentik_providers_oauth2.oauth2provider
-    id: webvensim-provider
+    id: sysdynlab-provider
     identifiers:
-      name: WebVensim
+      name: SysDynLab
     attrs:
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
@@ -66,11 +66,11 @@ entries:
       grant_types:
         - authorization_code
         - refresh_token
-      client_id: !Env WEBVENSIM_OIDC_CLIENT_ID
-      client_secret: !Env WEBVENSIM_OIDC_CLIENT_SECRET
+      client_id: !Env SYSDYNLAB_OIDC_CLIENT_ID
+      client_secret: !Env SYSDYNLAB_OIDC_CLIENT_SECRET
       redirect_uris:
         - matching_mode: strict
-          url: !Format ["%s/api/auth/oidc/authentik/callback", !Env WEBVENSIM_PUBLIC_URL]
+          url: !Format ["%s/api/auth/oidc/authentik/callback", !Env SYSDYNLAB_PUBLIC_URL]
       # RS256-signed ID tokens (without a signing key authentik would use HS256)
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
       property_mappings:
@@ -83,13 +83,13 @@ entries:
 
   # --------------------------------------------------------------- application
   - model: authentik_core.application
-    id: webvensim-application
+    id: sysdynlab-application
     identifiers:
-      slug: webvensim
+      slug: sysdynlab
     attrs:
-      name: WebVensim
-      provider: !KeyOf webvensim-provider
-      meta_launch_url: !Env WEBVENSIM_PUBLIC_URL
+      name: SysDynLab
+      provider: !KeyOf sysdynlab-provider
+      meta_launch_url: !Env SYSDYNLAB_PUBLIC_URL
       meta_description: Collaborative system dynamics modeling
       policy_engine_mode: any
 

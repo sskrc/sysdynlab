@@ -102,7 +102,7 @@ export function createCollab(db: Db, config: Config, log: Logger, hooks: CollabH
   const presence = new PresenceTracker();
 
   const hocuspocus = new Hocuspocus({
-    name: 'webvensim',
+    name: 'sysdynlab',
     quiet: true,
     debounce: 2000,
     maxDebounce: 10000,

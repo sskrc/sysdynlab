@@ -1,4 +1,4 @@
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 
 export type Role = 'owner' | 'editor' | 'viewer';
 
@@ -94,17 +94,17 @@ export class ApiError extends Error {
 }
 
 /**
- * The session's proof (cookie `wv_csrf`), sent with every API request. The server ignores the
+ * The session's proof (cookie `sdl_csrf`), sent with every API request. The server ignores the
  * session cookie without it, so code that cannot read the page's cookies (Python in a notebook
  * runs in a Web Worker) cannot act as the signed-in user.
  */
 export function sessionProof(): string {
-  const m = /(?:^|;\s*)wv_csrf=([^;]*)/.exec(document.cookie);
+  const m = /(?:^|;\s*)sdl_csrf=([^;]*)/.exec(document.cookie);
   return m ? decodeURIComponent(m[1]) : '';
 }
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = { 'X-WV-CSRF': sessionProof() };
+  const headers: Record<string, string> = { 'X-SDL-CSRF': sessionProof() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(`/api${path}`, {
     method,

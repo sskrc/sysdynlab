@@ -6,7 +6,7 @@
  * top of Pyodide from PyPI. The browser caches them, so only the first start
  * downloads them (about 30 MB with pandas, SciPy and PySD).
  *
- * For servers without internet access, `pnpm --filter @webvensim/web vendor:python`
+ * For servers without internet access, `pnpm --filter @sysdynlab/web vendor:python`
  * copies everything into `public/python/`; the app then uses those files
  * (detected at runtime, see `resolveKernelConfig`). Versions are pinned in python-deps.json.
  */

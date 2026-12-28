@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 import { analyze, checkSketch } from '../src';
 import { model } from './helpers';
 

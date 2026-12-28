@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SAMPLE_MODELS, parseMdl } from '@webvensim/mdl';
-import { patchEntity } from '@webvensim/model';
+import { SAMPLE_MODELS, parseMdl } from '@sysdynlab/mdl';
+import { patchEntity } from '@sysdynlab/model';
 import { LocalSession } from '../src/editor/session/collab';
 import { LOCAL_ORIGIN } from '../src/editor/session/origins';
 import type { EditorContextValue } from '../src/editor/session/hooks';

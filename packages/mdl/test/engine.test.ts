@@ -1,6 +1,6 @@
-/** Integration check: imported samples compile and simulate with @webvensim/engine (dev dependency). */
+/** Integration check: imported samples compile and simulate with @sysdynlab/engine (dev dependency). */
 import { describe, expect, it } from 'vitest';
-import * as engine from '@webvensim/engine';
+import * as engine from '@sysdynlab/engine';
 import { SAMPLE_MODELS, parseMdl, writeMdl } from '../src';
 
 const hasEngine = typeof (engine as { compile?: unknown }).compile === 'function';

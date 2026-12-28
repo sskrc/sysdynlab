@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { analyze } from '@webvensim/engine';
-import type { Model, Variable } from '@webvensim/model';
+import { analyze } from '@sysdynlab/engine';
+import type { Model, Variable } from '@sysdynlab/model';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge, EmptyState, SegmentedControl } from '@/components/ui/misc';

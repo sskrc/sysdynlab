@@ -1,4 +1,4 @@
-import type { NotebookOutput } from '@webvensim/model';
+import type { NotebookOutput } from '@sysdynlab/model';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/sessions';

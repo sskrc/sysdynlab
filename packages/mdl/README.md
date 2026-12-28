@@ -1,9 +1,9 @@
-# @webvensim/mdl
+# @sysdynlab/mdl
 
-Vensim `.mdl` import/export for WebVensim.
+Vensim `.mdl` import/export for SysDynLab.
 
 ```ts
-import { decodeMdlBytes, parseMdl, writeMdl, SAMPLE_MODELS } from '@webvensim/mdl';
+import { decodeMdlBytes, parseMdl, writeMdl, SAMPLE_MODELS } from '@sysdynlab/mdl';
 
 const { model, warnings } = parseMdl(decodeMdlBytes(bytes));
 const text = writeMdl(model);
@@ -11,7 +11,7 @@ const text = writeMdl(model);
 
 ## Mapping
 
-| Vensim | WebVensim model |
+| Vensim | SysDynLab model |
 |---|---|
 | `x = INTEG(rate, init)` | `kind: 'stock'`, `equation = rate`, `initial = init` |
 | `x = WITH LOOKUP(input, table)` | aux with `lookup` and `equation = input` |
@@ -29,7 +29,7 @@ const text = writeMdl(model);
 | `:GRAPH` blocks | `graphs` |
 | sketch views / variables / valves / clouds / comments / arrows | views, elements (stock/aux/flow/cloud/alias/comment), connectors |
 
-Vensim stores half widths/heights; WebVensim stores full `w`/`h`.
+Vensim stores half widths/heights; SysDynLab stores full `w`/`h`.
 Shadow variables (`<x>`) become `alias` elements; `<Time>` and control
 variables are dropped from the diagram.
 
@@ -42,6 +42,6 @@ images) are skipped or kept as text and reported in `warnings` with stable
 
 ## Tests
 
-`pnpm --filter @webvensim/mdl test`. The corpus test runs when
+`pnpm --filter @sysdynlab/mdl test`. The corpus test runs when
 [SDXorg/test-models](https://github.com/SDXorg/test-models) is cloned to
 `fixtures-external/test-models`.

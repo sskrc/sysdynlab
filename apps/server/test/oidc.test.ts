@@ -2,12 +2,12 @@ import { createHash, createSign, generateKeyPairSync, randomUUID } from 'node:cr
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, PUBLIC_URL, registerUser } from './helpers';
 
 /**
  * Minimal OpenID Provider for testing the authorization-code + PKCE flow.
- * The issuer is announced as http://localhost:<port> but WebVensim reaches it
+ * The issuer is announced as http://localhost:<port> but SysDynLab reaches it
  * through internalUrl http://127.0.0.1:<port>, exercising the Host rewriting.
  */
 function startMockIdp() {
@@ -62,7 +62,7 @@ function startMockIdp() {
         }
         codes.delete(form.get('code')!);
         const now = Math.floor(Date.now() / 1000);
-        const idToken = signJwt({ iss: issuer, aud: 'webvensim', iat: now, exp: now + 300, nonce: entry.nonce, ...entry.claims });
+        const idToken = signJwt({ iss: issuer, aud: 'sysdynlab', iat: now, exp: now + 300, nonce: entry.nonce, ...entry.claims });
         json(200, { access_token: 'at-' + randomUUID(), token_type: 'Bearer', expires_in: 300, id_token: idToken });
       });
       return;
@@ -102,7 +102,7 @@ function startMockIdp() {
 }
 
 let idp: Awaited<ReturnType<typeof startMockIdp>>;
-let server: WebVensimApp;
+let server: SysDynLabApp;
 
 beforeAll(async () => {
   idp = await startMockIdp();
@@ -113,7 +113,7 @@ beforeAll(async () => {
         name: 'Mock IdP',
         issuer: `http://localhost:${idp.port}`,
         internalUrl: `http://127.0.0.1:${idp.port}`,
-        clientId: 'webvensim',
+        clientId: 'sysdynlab',
         clientSecret: 'secret',
       },
     ]),
@@ -130,7 +130,7 @@ async function oidcLogin(claims: Record<string, unknown>, returnTo = '/projects/
   const start = await app.inject({
     method: 'GET',
     url: `/api/auth/oidc/mock/login?returnTo=${encodeURIComponent(returnTo)}`,
-    cookies: existingCookie ? { wv_session: existingCookie } : {},
+    cookies: existingCookie ? { sdl_session: existingCookie } : {},
   });
   expect(start.statusCode).toBe(302);
   const location = start.headers.location as string;
@@ -138,14 +138,14 @@ async function oidcLogin(claims: Record<string, unknown>, returnTo = '/projects/
   const authUrl = new URL(location);
   expect(authUrl.searchParams.get('redirect_uri')).toBe(`${PUBLIC_URL}/api/auth/oidc/mock/callback`);
   expect(authUrl.searchParams.get('code_challenge_method')).toBe('S256');
-  const stateCookie = start.cookies.find((c) => c.name === 'wv_oidc')!;
+  const stateCookie = start.cookies.find((c) => c.name === 'sdl_oidc')!;
   expect(stateCookie.httpOnly).toBe(true);
 
   const { code, state } = idp.authorize(location, claims);
   const cb = await app.inject({
     method: 'GET',
     url: `/api/auth/oidc/mock/callback?code=${code}&state=${state}`,
-    cookies: { wv_oidc: stateCookie.value, ...(existingCookie ? { wv_session: existingCookie } : {}) },
+    cookies: { sdl_oidc: stateCookie.value, ...(existingCookie ? { sdl_session: existingCookie } : {}) },
   });
   return cb;
 }
@@ -161,16 +161,16 @@ describe('OIDC login', () => {
     const cb = await oidcLogin(claims);
     expect(cb.statusCode).toBe(302);
     expect(cb.headers.location).toBe(`${PUBLIC_URL}/projects/abc`);
-    const session = cb.cookies.find((c) => c.name === 'wv_session')!;
-    const me = (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: session.value } })).json();
+    const session = cb.cookies.find((c) => c.name === 'sdl_session')!;
+    const me = (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { sdl_session: session.value } })).json();
     expect(me.user).toMatchObject({ email: 'oidc.user@example.com', name: 'OIDC User', providers: ['mock'], hasPassword: false });
 
     // requests to the IdP went to 127.0.0.1 with the public Host header
     expect(idp.hosts.every((h) => h === `localhost:${idp.port}`)).toBe(true);
 
     const again = await oidcLogin(claims, '/');
-    const session2 = again.cookies.find((c) => c.name === 'wv_session')!;
-    const me2 = (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: session2.value } })).json();
+    const session2 = again.cookies.find((c) => c.name === 'sdl_session')!;
+    const me2 = (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { sdl_session: session2.value } })).json();
     expect(me2.user.id).toBe(me.user.id);
     expect(again.headers.location).toBe(`${PUBLIC_URL}/`);
   });
@@ -178,8 +178,8 @@ describe('OIDC login', () => {
   it('uses the https profile picture as avatar and updates it on later logins', async () => {
     const meAfter = async (claims: Record<string, unknown>) => {
       const cb = await oidcLogin(claims, '/');
-      const session = cb.cookies.find((c) => c.name === 'wv_session')!;
-      return (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { wv_session: session.value } })).json().user;
+      const session = cb.cookies.find((c) => c.name === 'sdl_session')!;
+      return (await server.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { sdl_session: session.value } })).json().user;
     };
     const base = { sub: 'pic-1', email: 'pic@example.com', email_verified: true, name: 'Pic' };
     expect((await meAfter({ ...base, picture: 'https://img.example.com/a.png' })).avatarUrl).toBe('https://img.example.com/a.png');
@@ -192,7 +192,7 @@ describe('OIDC login', () => {
   it('links to an existing account with the same verified email', async () => {
     const local = await registerUser(server.app, 'Linked');
     const cb = await oidcLogin({ sub: 'user-2', email: local.email, email_verified: true, name: 'Whatever' });
-    const session = cb.cookies.find((c) => c.name === 'wv_session')!;
+    const session = cb.cookies.find((c) => c.name === 'sdl_session')!;
     const me = (await as(server.app, { ...local, cookie: session.value }).get('/api/auth/me')).json();
     expect(me.user.id).toBe(local.id);
     expect(me.user.providers).toEqual(['mock']);
@@ -204,7 +204,7 @@ describe('OIDC login', () => {
     const cb = await oidcLogin({ sub: 'attacker', email: local.email, email_verified: false });
     expect(cb.statusCode).toBe(302);
     expect(cb.headers.location).toBe(`${PUBLIC_URL}/login?error=oidc_email_conflict`);
-    expect(cb.cookies.find((c) => c.name === 'wv_session')).toBeUndefined();
+    expect(cb.cookies.find((c) => c.name === 'sdl_session')).toBeUndefined();
   });
 
   it('links a new identity to the logged-in user', async () => {

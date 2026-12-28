@@ -3,9 +3,9 @@
  * Japanese plot font) into public/python/, so that a server without internet access can
  * serve them itself. The app uses this copy automatically when it exists.
  *
- *   pnpm --filter @webvensim/web vendor:python                 # PySD, matplotlib and a few common packages
- *   pnpm --filter @webvensim/web vendor:python -- --all        # the whole Pyodide distribution (large)
- *   pnpm --filter @webvensim/web vendor:python -- seaborn ...  # more Pyodide packages
+ *   pnpm --filter @sysdynlab/web vendor:python                 # PySD, matplotlib and a few common packages
+ *   pnpm --filter @sysdynlab/web vendor:python -- --all        # the whole Pyodide distribution (large)
+ *   pnpm --filter @sysdynlab/web vendor:python -- seaborn ...  # more Pyodide packages
  *
  * Then build the web app as usual (`pnpm build`); public/ is copied into dist/.
  */

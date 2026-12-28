@@ -1,4 +1,4 @@
-import { decodeModel, replaceDocContent } from '@webvensim/model';
+import { decodeModel, replaceDocContent } from '@sysdynlab/model';
 import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';

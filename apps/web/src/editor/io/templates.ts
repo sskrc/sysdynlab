@@ -1,5 +1,5 @@
-import type { Model } from '@webvensim/model';
-import { parseMdl, SAMPLE_MODELS } from '@webvensim/mdl';
+import type { Model } from '@sysdynlab/model';
+import { parseMdl, SAMPLE_MODELS } from '@sysdynlab/mdl';
 
 export interface Template {
   id: string;

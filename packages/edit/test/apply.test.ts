@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { compile } from '@webvensim/engine';
-import { createEmptyModel, modelToYDoc, yDocToModel, type Model, type SketchElement } from '@webvensim/model';
+import { compile } from '@sysdynlab/engine';
+import { createEmptyModel, modelToYDoc, yDocToModel, type Model, type SketchElement } from '@sysdynlab/model';
 import { EditError, applyModelPatch, applyOps, describeModel, diagnose, editOpJsonSchema, elementBox, isModelPatch, type EditOpInput } from '../src';
 
 const SIR: EditOpInput[] = [

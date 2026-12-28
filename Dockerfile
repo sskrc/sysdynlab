@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# WebVensim — single image serving the REST API, the collaboration WebSocket and the SPA.
+# SysDynLab — single image serving the REST API, the collaboration WebSocket and the SPA.
 
 ARG NODE_VERSION=22
 
@@ -20,13 +20,13 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store pnpm install --frozen-lo
 COPY . .
 # VENDOR_PYTHON=1: serve the notebooks' Python (Pyodide, PySD) from this image instead of the CDNs
 ARG VENDOR_PYTHON=0
-RUN if [ "$VENDOR_PYTHON" = "1" ]; then pnpm --filter @webvensim/web vendor:python; fi
-RUN pnpm --filter @webvensim/web build \
- && pnpm --filter @webvensim/server build
+RUN if [ "$VENDOR_PYTHON" = "1" ]; then pnpm --filter @sysdynlab/web vendor:python; fi
+RUN pnpm --filter @sysdynlab/web build \
+ && pnpm --filter @sysdynlab/server build
 
 # Self-contained server folder with production node_modules only
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
-    pnpm --filter @webvensim/server deploy --prod /out/server \
+    pnpm --filter @sysdynlab/server deploy --prod /out/server \
  && rm -rf /out/server/dist /out/server/drizzle \
  && cp -r apps/server/dist /out/server/dist \
  && cp -r apps/server/drizzle /out/server/drizzle \

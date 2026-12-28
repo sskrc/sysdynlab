@@ -8,8 +8,8 @@ import { parseBody } from '../lib/validation';
 import { pythonClient } from './pythonClient';
 import { skillZip, type SkillKey } from './skill';
 
-const ZIP = { type: 'application/zip', name: 'webvensim-skill.zip' };
-const PY = { type: 'text/x-python; charset=utf-8', name: 'webvensim.py' };
+const ZIP = { type: 'application/zip', name: 'sysdynlab-skill.zip' };
+const PY = { type: 'text/x-python; charset=utf-8', name: 'sysdynlab.py' };
 
 const keyBody = z.object({ token: z.string().max(200) });
 
@@ -43,6 +43,6 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: AppContext)
   app.get('/api/integrations/skill.zip', async (_req, reply) => send(reply, ZIP, (zip ??= skillZip(url)), false));
   app.post('/api/integrations/skill.zip', async (req, reply) => send(reply, ZIP, skillZip(url, await ownKey(req)), true));
 
-  app.get('/api/integrations/webvensim.py', async (_req, reply) => send(reply, PY, pythonClient(url), false));
-  app.post('/api/integrations/webvensim.py', async (req, reply) => send(reply, PY, pythonClient(url, (await ownKey(req)).token), true));
+  app.get('/api/integrations/sysdynlab.py', async (_req, reply) => send(reply, PY, pythonClient(url), false));
+  app.post('/api/integrations/sysdynlab.py', async (req, reply) => send(reply, PY, pythonClient(url, (await ownKey(req)).token), true));
 }

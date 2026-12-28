@@ -3,18 +3,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { createTestApp } from './helpers';
 
 describe('serving the built web app (WEB_DIST)', () => {
-  let server: WebVensimApp;
+  let server: SysDynLabApp;
   let dist: string;
-  const script = 'console.log("webvensim");'.repeat(100);
+  const script = 'console.log("sysdynlab");'.repeat(100);
 
   beforeAll(async () => {
-    dist = mkdtempSync(join(tmpdir(), 'wv-dist-'));
+    dist = mkdtempSync(join(tmpdir(), 'sdl-dist-'));
     mkdirSync(join(dist, 'assets'));
-    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>WebVensim</title>');
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>SysDynLab</title>');
     writeFileSync(join(dist, 'assets', 'index-abc.js'), script);
     writeFileSync(join(dist, 'assets', 'index-abc.js.br'), brotliCompressSync(script));
     server = await createTestApp({ WEB_DIST: dist });
@@ -44,7 +44,7 @@ describe('serving the built web app (WEB_DIST)', () => {
     for (const url of ['/', '/p/some-project']) {
       const res = await server.app.inject({ method: 'GET', url, headers: { 'accept-encoding': 'br' } });
       expect(res.statusCode).toBe(200);
-      expect(res.body).toContain('<title>WebVensim</title>');
+      expect(res.body).toContain('<title>SysDynLab</title>');
       expect(res.headers['cache-control']).toBe('no-cache');
     }
   });

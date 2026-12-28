@@ -9,8 +9,8 @@ import { HttpError, notFound } from '../lib/errors';
 import { parseBody, parseUuid } from '../lib/validation';
 import { requireUser } from './sessions';
 
-/** Personal API tokens look like `wvt_<43 url-safe chars>`. */
-export const API_TOKEN_PREFIX = 'wvt_';
+/** Personal API tokens look like `sdlt_<43 url-safe chars>`. */
+export const API_TOKEN_PREFIX = 'sdlt_';
 const MAX_TOKENS_PER_USER = 50;
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -60,7 +60,7 @@ function toDto(t: typeof apiTokens.$inferSelect) {
   };
 }
 
-const TOKEN_RE = /^wvt_[A-Za-z0-9_-]{20,100}$/;
+const TOKEN_RE = /^sdlt_[A-Za-z0-9_-]{20,100}$/;
 
 /** A token of `userId` given in full (e.g. to write it into a download); null if it is not theirs or expired. */
 export async function findUserToken(db: Db, userId: string, token: string): Promise<{ id: string; name: string; readOnly: boolean } | null> {
@@ -80,7 +80,7 @@ export async function findUserToken(db: Db, userId: string, token: string): Prom
 }
 
 /**
- * onRequest helper: authenticates `Authorization: Bearer wvt_...` when no
+ * onRequest helper: authenticates `Authorization: Bearer sdlt_...` when no
  * session cookie identified the user. Token requests have `req.sessionId === null`.
  */
 export async function loadApiToken(db: Db, req: FastifyRequest): Promise<void> {

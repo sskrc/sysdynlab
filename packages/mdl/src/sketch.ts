@@ -19,7 +19,7 @@ import {
   type StockElement,
   type Variable,
   type View,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 import { parseNum, splitSketchFields, unquote } from './scan';
 import { vensimToCss } from './colors';
 import type { MdlWarning } from './types';

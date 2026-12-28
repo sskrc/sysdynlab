@@ -1,24 +1,26 @@
 {
-  "name": "webvensim",
+  "name": "sysdynlab",
   "private": true,
-  "version": "0.2.1",
-  "description": "Collaborative, web-based system dynamics modeling (Vensim-compatible)",
+  "version": "0.4.0",
+  "description": "Collaborative system dynamics modeling and simulation in the browser, with Vensim .mdl import and export",
+  "license": "MIT",
+  "repository": "github:sskrc/sysdynlab",
   "type": "module",
   "packageManager": "pnpm@9.4.0",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @webvensim/server --filter @webvensim/web dev",
-    "dev:remote": "pnpm --parallel --filter @webvensim/server --filter @webvensim/web dev:remote",
-    "dev:server": "pnpm --filter @webvensim/server dev",
-    "dev:web": "pnpm --filter @webvensim/web dev",
+    "dev": "pnpm --parallel --filter @sysdynlab/server --filter @sysdynlab/web dev",
+    "dev:remote": "pnpm --parallel --filter @sysdynlab/server --filter @sysdynlab/web dev:remote",
+    "dev:server": "pnpm --filter @sysdynlab/server dev",
+    "dev:web": "pnpm --filter @sysdynlab/web dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "e2e": "playwright test",
-    "test:compat": "pnpm --filter @webvensim/mdl exec vitest run test/vensim-compat.test.ts",
-    "build:embed": "pnpm --filter @webvensim/web build:embed && pnpm --filter @webvensim/web pack:embed"
+    "test:compat": "pnpm --filter @sysdynlab/mdl exec vitest run test/vensim-compat.test.ts",
+    "build:embed": "pnpm --filter @sysdynlab/web build:embed && pnpm --filter @sysdynlab/web pack:embed"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

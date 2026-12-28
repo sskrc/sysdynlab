@@ -6,8 +6,8 @@ import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView, keymap, placeholder as cmPlaceholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
-import { canonicalName, nameForEquation } from '@webvensim/model';
-import { listFunctions, parseExpression, type FunctionInfo } from '@webvensim/engine';
+import { canonicalName, nameForEquation } from '@sysdynlab/model';
+import { listFunctions, parseExpression, type FunctionInfo } from '@sysdynlab/engine';
 import i18n, { currentLanguage } from '@/i18n';
 import { ghostText, type GhostSource } from '../ai/ghost';
 

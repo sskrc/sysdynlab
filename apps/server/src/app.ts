@@ -31,7 +31,7 @@ export interface BuildOptions {
   database?: Database;
 }
 
-export interface WebVensimApp {
+export interface SysDynLabApp {
   app: FastifyInstance;
   ctx: AppContext;
   database: Database;
@@ -53,7 +53,7 @@ function loggerOptions(config: Config, enabled: boolean): FastifyServerOptions['
   return { level: config.logLevel };
 }
 
-export async function buildApp(config: Config, opts: BuildOptions = {}): Promise<WebVensimApp> {
+export async function buildApp(config: Config, opts: BuildOptions = {}): Promise<SysDynLabApp> {
   const app = Fastify({
     logger: loggerOptions(config, opts.logger !== false),
     bodyLimit: 25 * 1024 * 1024,

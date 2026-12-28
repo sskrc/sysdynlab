@@ -22,7 +22,7 @@ void i18n
     interpolation: { escapeValue: false },
     detection: {
       order: ['localStorage', 'navigator'],
-      lookupLocalStorage: 'wv-lang',
+      lookupLocalStorage: 'sdl-lang',
       caches: ['localStorage'],
     },
     returnNull: false,

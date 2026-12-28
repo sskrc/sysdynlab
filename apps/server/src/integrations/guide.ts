@@ -1,5 +1,5 @@
 /**
- * How to build models with WebVensim's editing operations, for AI assistants.
+ * How to build models with SysDynLab's editing operations, for AI assistants.
  * Used as the MCP server's instructions (../mcp) and in the downloadable
  * Agent Skill (./skill.ts), so that both teach the same thing.
  */
@@ -48,13 +48,13 @@ The diagram is kept tidy automatically: new variables are placed next to related
 5. The user sees the changes live in the editor. Before larger edits a snapshot of the previous state is saved automatically ("Before AI assistant edits ..."), so changes can be undone with restore_snapshot.`;
 
 export function mcpInstructions(publicUrl: string): string {
-  return `WebVensim (${publicUrl}) is a collaborative, Vensim-compatible system dynamics modeling environment. These tools read, build, edit and simulate the user's stock-and-flow models (projects).
+  return `SysDynLab (${publicUrl}) is a collaborative, Vensim-compatible system dynamics modeling environment. These tools read, build, edit and simulate the user's stock-and-flow models (projects).
 
-The user normally has WebVensim open next to you and talks about what they see there. get_current_context tells which project they have open, which view (diagram sheet) or notebook is shown and which variables are selected. Tools that take \`project\` use that project when it is left out, notebook tools use the notebook that is open, and edit_model draws new variables in the view the user is looking at. So "this model", "this sheet" or "the selected variable" mean what get_current_context reports: do not pick another project because of a similar name, and create projects (create_project) or notebooks (create: true) only when the user asks for a new one. If the user has no project open and does not name one, ask which one they mean.
+The user normally has SysDynLab open next to you and talks about what they see there. get_current_context tells which project they have open, which view (diagram sheet) or notebook is shown and which variables are selected. Tools that take \`project\` use that project when it is left out, notebook tools use the notebook that is open, and edit_model draws new variables in the view the user is looking at. So "this model", "this sheet" or "the selected variable" mean what get_current_context reports: do not pick another project because of a similar name, and create projects (create_project) or notebooks (create: true) only when the user asks for a new one. If the user has no project open and does not name one, ask which one they mean.
 
 Typical workflow: get_current_context -> get_model -> edit_model -> simulate -> report to the user, with the project's url so they can open it. Projects can also be given by id, URL or exact name (list_projects).
 
-Notebooks of a project hold Python code (Jupyter-like; numpy, pandas, scipy, matplotlib, PySD). It runs in the user's browser: add_notebook_cells (with run: true) and run_notebook_cells work while the user has the project open in WebVensim, and return the text outputs and the plots as images. On an error, fix the cell with update_notebook_cell and run it again. In the code, \`import webvensim as wv\` is the open model: wv.simulate({"constant": value}) and wv.results() give pandas DataFrames, wv.variables(), wv.constants(), wv.check(), wv.pysd_model(), wv.add_run(df, "name") (shows a DataFrame in the editor's graphs), and wv.edit([...operations...]) / wv.add_stock(...) change the model.
+Notebooks of a project hold Python code (Jupyter-like; numpy, pandas, scipy, matplotlib, PySD). It runs in the user's browser: add_notebook_cells (with run: true) and run_notebook_cells work while the user has the project open in SysDynLab, and return the text outputs and the plots as images. On an error, fix the cell with update_notebook_cell and run it again. In the code, \`import sysdynlab as sdl\` is the open model: sdl.simulate({"constant": value}) and sdl.results() give pandas DataFrames, sdl.variables(), sdl.constants(), sdl.check(), sdl.pysd_model(), sdl.add_run(df, "name") (shows a DataFrame in the editor's graphs), and sdl.edit([...operations...]) / sdl.add_stock(...) change the model.
 
 ${MODELING_GUIDE}`;
 }

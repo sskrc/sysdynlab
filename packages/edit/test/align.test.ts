@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENTITY_COLLECTIONS, createEmptyModel, newId, type Model, type SketchElement } from '@webvensim/model';
+import { ENTITY_COLLECTIONS, createEmptyModel, newId, type Model, type SketchElement } from '@sysdynlab/model';
 import { alignIds, applyOps, diffModels, isEmptyPatch, type EditOpInput } from '../src';
 
 const OPS: EditOpInput[] = [

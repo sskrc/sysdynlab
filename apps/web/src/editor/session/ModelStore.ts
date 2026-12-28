@@ -9,7 +9,7 @@ import {
   yDocToModel,
   type EntityCollection,
   type Model,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 
 /**
  * Keeps an immutable plain-JSON snapshot of the Y.Doc up to date incrementally.

@@ -9,14 +9,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import type { WebVensimApp } from '../src/app';
+import type { SysDynLabApp } from '../src/app';
 import { as, createTestApp, registerUser, type TestUser } from './helpers';
 
 const run = promisify(execFile);
 /** a 1x1 PNG */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
-let server: WebVensimApp;
+let server: SysDynLabApp;
 let base: string;
 let alice: TestUser;
 let bob: TestUser;
@@ -198,7 +198,7 @@ describe('notebooks over the API', () => {
       w.close();
       const closed = (await client.callTool({ name: 'run_notebook_cells', arguments: { project: id, notebook: 'Assistant' } })) as { isError?: boolean; content: { text: string }[] };
       expect(closed.isError).toBe(true);
-      expect(closed.content[0]!.text).toContain('open the project in WebVensim');
+      expect(closed.content[0]!.text).toContain('open the project in SysDynLab');
     } finally {
       await client.close();
     }
@@ -207,11 +207,11 @@ describe('notebooks over the API', () => {
   it.skipIf(!(() => { try { execFileSync('python3', ['--version']); return true; } catch { return false; } })())('the skill’s script adds and runs cells and saves the plots', async () => {
     const id = await newProject('Script run');
     const w = await openBrowser(alice, id);
-    const dir = mkdtempSync(join(tmpdir(), 'wv-nb-'));
+    const dir = mkdtempSync(join(tmpdir(), 'sdl-nb-'));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
-    const script = join(dir, 'webvensim.py');
-    writeFileSync(script, (await server.app.inject({ method: 'GET', url: '/api/integrations/webvensim.py' })).body);
-    const env = { ...process.env, WEBVENSIM_URL: base, WEBVENSIM_TOKEN: token };
+    const script = join(dir, 'sysdynlab.py');
+    writeFileSync(script, (await server.app.inject({ method: 'GET', url: '/api/integrations/sysdynlab.py' })).body);
+    const env = { ...process.env, SYSDYNLAB_URL: base, SYSDYNLAB_TOKEN: token };
     writeFileSync(join(dir, 'cell.py'), 'print("hi")\n');
     const out = (await run('python3', [script, 'add-cell', id, 'Script', '--new', '--file', join(dir, 'cell.py'), '--run', '--images', join(dir, 'img')], { env })).stdout;
     expect(out).toMatch(/cell \S+ added to notebook \S+ \(new notebook\)/);
@@ -223,6 +223,6 @@ describe('notebooks over the API', () => {
     w.close();
     const failed = await run('python3', [script, 'run', id, 'Script'], { env }).catch((e) => e);
     expect(failed.code).toBe(1);
-    expect(failed.stderr).toContain('open the project in WebVensim');
+    expect(failed.stderr).toContain('open the project in SysDynLab');
   });
 });

@@ -10,7 +10,7 @@ import {
   sortedCellMaps,
   type NotebookCellType,
   type NotebookOutput,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 import * as Y from 'yjs';
 import type { AppContext } from '../context';
 import { HttpError } from '../lib/errors';

@@ -1,8 +1,8 @@
 /**
  * Packs the embedded editor (`pnpm build:embed`, dist-embed/) for a release:
- * apps/web/release/webvensim-embed.tar.gz with the files at the top of the archive and
- * `webvensim-embed.json` next to embed.html, which says what the bundle is:
- *   { "name": "webvensim-embed", "protocol": "wv-embed/1", "version": "v0.2.0", "commit": "<sha>" }
+ * apps/web/release/sysdynlab-embed.tar.gz with the files at the top of the archive and
+ * `sysdynlab-embed.json` next to embed.html, which says what the bundle is:
+ *   { "name": "sysdynlab-embed", "protocol": "sdl-embed/1", "version": "v0.4.0", "commit": "<sha>" }
  * An embedding application reads `protocol` to know whether it can use the bundle
  * (docs/EMBEDDING.md). The release workflow (.github/workflows/release-embed.yml) uploads it.
  */
@@ -21,17 +21,17 @@ const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
 const info = {
-  name: 'webvensim-embed',
+  name: 'sysdynlab-embed',
   protocol,
-  version: process.env.WEBVENSIM_VERSION ?? pkg.version,
+  version: process.env.SYSDYNLAB_VERSION ?? pkg.version,
   commit: git('rev-parse', 'HEAD'),
 };
-writeFileSync(`${dist}webvensim-embed.json`, `${JSON.stringify(info, null, 2)}\n`);
+writeFileSync(`${dist}sysdynlab-embed.json`, `${JSON.stringify(info, null, 2)}\n`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 // the same bytes for the same files: no owner, fixed times, sorted names
-execFileSync('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=@0', '-I', 'gzip -n', '-cf', `${out}webvensim-embed.tar.gz`, '-C', dist, '.'], {
+execFileSync('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=@0', '-I', 'gzip -n', '-cf', `${out}sysdynlab-embed.tar.gz`, '-C', dist, '.'], {
   stdio: 'inherit',
 });
-console.log(`${out}webvensim-embed.tar.gz`, info);
+console.log(`${out}sysdynlab-embed.tar.gz`, info);

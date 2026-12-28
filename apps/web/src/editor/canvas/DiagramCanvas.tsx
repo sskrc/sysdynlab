@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
-import type { Connector, FlowElement, GraphElement, SketchElement, Variable } from '@webvensim/model';
+import type { Connector, FlowElement, GraphElement, SketchElement, Variable } from '@sysdynlab/model';
 import { useCoarsePointer, useCompact } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { useEditor, useModel, usePeers, useSessionState } from '../session/hooks';
@@ -110,10 +110,10 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     })),
   );
   const viewport = useUI((s) => s.viewports[viewId]) ?? { x: 0, y: 0, zoom: 1 };
-  const { byVar, current, outputsByVar, synthesim, constants } = useSim(
-    useShallow((s) => ({ byVar: s.byVar, current: s.current, outputsByVar: s.outputsByVar, synthesim: s.synthesim, constants: s.constants })),
+  const { byVar, current, outputsByVar, liveTuning, constants } = useSim(
+    useShallow((s) => ({ byVar: s.byVar, current: s.current, outputsByVar: s.outputsByVar, liveTuning: s.liveTuning, constants: s.constants })),
   );
-  // constants get a slider instead of a (flat) behavior graph in SyntheSim
+  // constants get a slider instead of a (flat) behavior graph in Live Tuning
   const constVarIds = useMemo(() => new Set(constants.filter((c) => !c.subscripts.length).map((c) => c.varId)), [constants]);
   const peers = usePeers();
 
@@ -1083,7 +1083,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
       e.preventDefault();
       clipboardRef.current = data;
       e.clipboardData?.setData('text/plain', JSON.stringify(data));
-      e.clipboardData?.setData('application/x-webvensim', JSON.stringify(data));
+      e.clipboardData?.setData('application/x-sysdynlab', JSON.stringify(data));
     };
     const onCut = (e: ClipboardEvent) => {
       if (isTyping(e) || !inScope(e) || readOnly) return;
@@ -1097,11 +1097,11 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
     const onPaste = (e: ClipboardEvent) => {
       if (isTyping(e) || !inScope(e) || readOnly) return;
       let data: ClipboardData | null = null;
-      const raw = e.clipboardData?.getData('application/x-webvensim') || e.clipboardData?.getData('text/plain');
+      const raw = e.clipboardData?.getData('application/x-sysdynlab') || e.clipboardData?.getData('text/plain');
       if (raw) {
         try {
           const parsed = JSON.parse(raw) as ClipboardData;
-          if (parsed?.kind === 'webvensim/clipboard') data = parsed;
+          if (parsed?.kind === 'sysdynlab/clipboard') data = parsed;
         } catch {
           /* not ours */
         }
@@ -1151,7 +1151,7 @@ export function DiagramCanvas({ viewId }: { viewId: string }) {
 
   const sparkFor = (v: Variable | undefined): Float64Array | null => {
     if (!v || !showSparklines || !current) return null;
-    if (synthesim && constVarIds.has(v.id)) return null;
+    if (liveTuning && constVarIds.has(v.id)) return null;
     const outs = outputsByVar[v.id];
     if (!outs?.length) return null;
     return current.series[outs[0].key] ?? null;

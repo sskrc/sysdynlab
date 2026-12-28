@@ -4,8 +4,8 @@ import {
   type FlowElement,
   type Model,
   type SketchElement,
-} from '@webvensim/model';
-import { referencedNames } from '@webvensim/engine';
+} from '@sysdynlab/model';
+import { referencedNames } from '@sysdynlab/engine';
 import { round1 } from './refactor';
 
 /**
@@ -36,7 +36,7 @@ const CLOUD_DISTANCE = 130;
 const GRID = 20;
 const MAX_RADIUS = 1600;
 
-/** Below stocks, flows and auxiliaries the editor draws a sparkline, below constants a slider (SyntheSim). */
+/** Below stocks, flows and auxiliaries the editor draws a sparkline, below constants a slider (Live Tuning). */
 const SPARKLINE_H = 20;
 const SLIDER = { w: 120, h: 26 };
 const NUMBER_RE = /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i;

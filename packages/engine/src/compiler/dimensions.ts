@@ -1,4 +1,4 @@
-import { canonicalName, type Dimension, type Model } from '@webvensim/model';
+import { canonicalName, type Dimension, type Model } from '@sysdynlab/model';
 import type { Diagnostic } from '../diagnostics';
 
 export interface DimInfo {

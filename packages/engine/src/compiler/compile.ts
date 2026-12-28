@@ -5,7 +5,7 @@ import {
   type LookupTable,
   type Model,
   type SimSettings,
-} from '@webvensim/model';
+} from '@sysdynlab/model';
 import { topoSort } from '../analysis/graph';
 import type { Diagnostic, DiagnosticField } from '../diagnostics';
 import { getBuiltin, getExtension, isUnsupportedFunction } from '../functions/registry';

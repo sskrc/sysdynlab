@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CommentElement, Polarity } from '@webvensim/model';
+import type { CommentElement, Polarity } from '@sysdynlab/model';
 import { cn } from '@/lib/utils';
 import { useEditor, useModel } from '../session/hooks';
 import { useUI } from '../state/uiStore';
@@ -191,7 +191,7 @@ export function CanvasContextMenu({
           ?.readText()
           .then((txt) => {
             const data = JSON.parse(txt);
-            if (data?.kind !== 'webvensim/clipboard') return;
+            if (data?.kind !== 'sysdynlab/clipboard') return;
             const xs = data.elements.map((e: { x: number }) => e.x);
             const ys = data.elements.map((e: { y: number }) => e.y);
             const dx = world.x - (Math.min(...xs) + Math.max(...xs)) / 2;

@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
-import type { Model } from '@webvensim/model';
+import type { Model } from '@sysdynlab/model';
 import type { EditorSession, Peer } from './collab';
 import type { EditorActions } from './actions';
 import type { SimController } from '../sim/simStore';
